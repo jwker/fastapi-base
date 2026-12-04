@@ -1,26 +1,204 @@
-// 全局样式：CSS 变量 + 亮/暗主题
+// 全局样式：设计令牌 + 亮/暗主题 + Element Plus 组件覆盖
 
 :root {
+  color-scheme: light;
+
   // 品牌色
-  --fb-primary: #409eff;
-  // 布局
-  --fb-sidebar-width: 220px;
-  --fb-header-height: 56px;
-  // 亮色
-  --fb-bg: #f5f7fa;
+  --fb-primary: #65a30d;
+  --fb-accent: #84cc16;
+  --fb-accent-hover: #a3e635;
+  --fb-accent-ink: #18230a;
+  --fb-accent-soft: #eef9d9;
+
+  // 表面
+  --fb-bg: #f3f5ef;
+  --fb-bg-page: #f3f5ef;
   --fb-bg-card: #ffffff;
-  --fb-text: #303133;
-  --fb-text-secondary: #909399;
-  --fb-border: #e4e7ed;
+  --fb-surface-2: #f7f9f3;
+  --fb-bg-hover: #f1f4ec;
+
+  // 文字与边框
+  --fb-text: #131711;
+  --fb-text-secondary: #6b7368;
+  --fb-border: #e1e6da;
+
+  // 侧边栏（亮色模式也保持深色）
+  --fb-sidebar: #0c100d;
+  --fb-sidebar-text: #aeb9a8;
+  --fb-sidebar-active: #d9f99d;
+  --fb-sidebar-active-bg: #1d2a13;
+  --fb-sidebar-hover: #171d15;
+  --fb-header-bg: rgba(255, 255, 255, 0.86);
+
+  // 标签
+  --fb-tag-active-bg: #eef9d9;
+  --fb-tag-active-text: #3f6212;
+  --fb-tag-active-border: #d9f99d;
+
+  // 形状与布局
+  --fb-radius: 14px;
+  --fb-radius-sm: 9px;
+  --fb-header-height: 62px;
+  --fb-sidebar-width: 248px;
+
+  // 统计色块
+  --fb-stat-lime: #84cc16;
+  --fb-stat-lime-bg: #eef9d9;
+  --fb-stat-blue: #0ea5e9;
+  --fb-stat-blue-bg: #e0f2fe;
+  --fb-stat-amber: #f59e0b;
+  --fb-stat-amber-bg: #fef3c7;
+  --fb-stat-red: #ef4444;
+  --fb-stat-red-bg: #fee2e2;
+
+  // Element Plus 主色 ramp（显式给出，EP 不会从单个变量推导）
+  --el-color-primary: #65a30d;
+  --el-color-primary-light-3: #84cc16;
+  --el-color-primary-light-5: #a3e635;
+  --el-color-primary-light-7: #bef264;
+  --el-color-primary-light-8: #d9f99d;
+  --el-color-primary-light-9: #ecfccb;
+  --el-color-primary-dark-2: #4d7c0f;
+
+  // Element Plus 表面/文字/边框
+  --el-bg-color: var(--fb-bg-card);
+  --el-bg-color-page: var(--fb-bg);
+  --el-bg-color-overlay: var(--fb-bg-card);
+  --el-text-color-primary: var(--fb-text);
+  --el-text-color-regular: #3f463c;
+  --el-text-color-secondary: var(--fb-text-secondary);
+  --el-text-color-placeholder: #9aa294;
+  --el-text-color-disabled: #b6bdb1;
+  --el-border-color: var(--fb-border);
+  --el-border-color-light: #e8ece3;
+  --el-border-color-lighter: #eef1e9;
+  --el-border-color-extra-light: #f2f5ee;
+  --el-border-color-dark: #cfd6c8;
+  --el-border-color-darker: #b9c2b1;
+  --el-fill-color-blank: var(--fb-bg-card);
+  --el-fill-color: #f4f7f0;
+  --el-fill-color-light: var(--fb-surface-2);
+  --el-fill-color-lighter: var(--fb-bg-hover);
+  --el-fill-color-extra-light: #fafbf8;
+  --el-fill-color-dark: #edf1e8;
+  --el-fill-color-darker: #e6ebdf;
+  --el-border-radius-base: var(--fb-radius-sm);
+  --el-border-radius-small: 7px;
+  --el-border-radius-round: 999px;
+  --el-box-shadow: 0 12px 40px rgba(19, 23, 17, 0.08);
+  --el-box-shadow-light: 0 8px 24px rgba(19, 23, 17, 0.06);
+  --el-box-shadow-lighter: 0 4px 14px rgba(19, 23, 17, 0.04);
+  --el-mask-color: rgba(8, 11, 9, 0.55);
+
+  // Element Plus 组件关键变量
+  --el-menu-bg-color: transparent;
+  --el-menu-text-color: var(--fb-sidebar-text);
+  --el-menu-active-color: var(--fb-sidebar-active);
+  --el-menu-hover-bg-color: var(--fb-sidebar-hover);
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: transparent;
+  --el-table-row-hover-bg-color: var(--fb-bg-hover);
+  --el-table-border-color: var(--fb-border);
+  --el-table-text-color: var(--fb-text);
+  --el-table-header-text-color: var(--fb-text-secondary);
+  --el-card-bg-color: var(--fb-bg-card);
+  --el-card-border-color: var(--fb-border);
+  --el-dialog-bg-color: var(--fb-bg-card);
+  --el-drawer-bg-color: var(--fb-bg-card);
+  --el-pagination-bg-color: var(--fb-bg-card);
+  --el-pagination-button-bg-color: var(--fb-surface-2);
+  --el-pagination-hover-color: var(--fb-primary);
+  --el-switch-on-color: var(--fb-accent);
+  --el-switch-off-color: #cbd5c2;
 }
 
 html.dark {
-  --fb-bg: #0f1216;
-  --fb-bg-card: #1d2129;
-  --fb-text: #e5eaf3;
-  --fb-text-secondary: #a3a6ad;
-  --fb-border: #36393f;
+  color-scheme: dark;
+
+  --fb-primary: #a3e635;
+  --fb-accent: #c6f24e;
+  --fb-accent-hover: #d9f99d;
+  --fb-accent-ink: #101405;
+  --fb-accent-soft: #1c2a12;
+  --fb-bg: #0a0c0f;
+  --fb-bg-page: #0a0c0f;
+  --fb-bg-card: #12151a;
+  --fb-surface-2: #171b21;
+  --fb-bg-hover: #171b21;
+  --fb-text: #e8ece5;
+  --fb-text-secondary: #8b9488;
+  --fb-border: #242a31;
+  --fb-sidebar: #07090b;
+  --fb-sidebar-text: #8b9488;
+  --fb-sidebar-active: #c6f24e;
+  --fb-sidebar-active-bg: #1c2a12;
+  --fb-sidebar-hover: #171b21;
+  --fb-header-bg: #0d1014;
+  --fb-tag-active-bg: #1c2a12;
+  --fb-tag-active-text: #d9f99d;
+  --fb-tag-active-border: #3f6212;
+
+  --fb-stat-lime: #c6f24e;
+  --fb-stat-lime-bg: #1c2a12;
+  --fb-stat-blue: #7dd3fc;
+  --fb-stat-blue-bg: #0c2a3a;
+  --fb-stat-amber: #fbbf24;
+  --fb-stat-amber-bg: #33260b;
+  --fb-stat-red: #fca5a5;
+  --fb-stat-red-bg: #341416;
+
+  // 覆盖 Element Plus 官方暗色变量，保持品牌青柠色
+  --el-color-primary: #a3e635;
+  --el-color-primary-light-3: #84cc16;
+  --el-color-primary-light-5: #65a30d;
+  --el-color-primary-light-7: #4d7c0f;
+  --el-color-primary-light-8: #3f6212;
+  --el-color-primary-light-9: #1c2a12;
+  --el-color-primary-dark-2: #d9f99d;
+
+  --el-bg-color: var(--fb-bg-card);
+  --el-bg-color-page: var(--fb-bg);
+  --el-bg-color-overlay: var(--fb-bg-card);
+  --el-text-color-primary: var(--fb-text);
+  --el-text-color-regular: #c7cec3;
+  --el-text-color-secondary: var(--fb-text-secondary);
+  --el-text-color-placeholder: #6f7a6c;
+  --el-text-color-disabled: #596257;
+  --el-border-color: var(--fb-border);
+  --el-border-color-light: #2a3038;
+  --el-border-color-lighter: #242a31;
+  --el-border-color-extra-light: #1e242b;
+  --el-border-color-dark: #303843;
+  --el-border-color-darker: #3a4350;
+  --el-fill-color-blank: var(--fb-bg-card);
+  --el-fill-color: #171b21;
+  --el-fill-color-light: #171b21;
+  --el-fill-color-lighter: #1b2027;
+  --el-fill-color-extra-light: #15191f;
+  --el-fill-color-dark: #1e242c;
+  --el-fill-color-darker: #242b34;
+  --el-box-shadow: 0 14px 44px rgba(0, 0, 0, 0.36);
+  --el-box-shadow-light: 0 8px 26px rgba(0, 0, 0, 0.28);
+  --el-box-shadow-lighter: 0 4px 16px rgba(0, 0, 0, 0.2);
+  --el-mask-color: rgba(0, 0, 0, 0.62);
+  --el-switch-off-color: #2a3327;
+
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: transparent;
+  --el-table-row-hover-bg-color: var(--fb-bg-hover);
+  --el-table-border-color: var(--fb-border);
+  --el-table-text-color: var(--fb-text);
+  --el-table-header-text-color: var(--fb-text-secondary);
+  --el-card-bg-color: var(--fb-bg-card);
+  --el-card-border-color: var(--fb-border);
+  --el-dialog-bg-color: var(--fb-bg-card);
+  --el-drawer-bg-color: var(--fb-bg-card);
+  --el-pagination-bg-color: var(--fb-bg-card);
+  --el-pagination-button-bg-color: var(--fb-surface-2);
 }
+
 
 * {
   margin: 0;
@@ -40,28 +218,474 @@ body,
 body {
   background-color: var(--fb-bg);
   color: var(--fb-text);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
   transition:
     background-color 0.3s,
     color 0.3s;
 }
 
-// Element Plus 暗色适配
-html.dark .el-card,
-html.dark .el-table,
-html.dark .el-pagination {
-  --el-bg-color: var(--fb-bg-card);
+a {
+  color: var(--fb-primary);
 }
 
-// 通用页面容器
+::selection {
+  background: var(--fb-accent-soft);
+  color: var(--fb-primary);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--fb-border);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+
+// 按钮：青柠底使用深色文字，避免白字对比度不足
+.el-button {
+  border-radius: var(--fb-radius-sm);
+  font-weight: 600;
+}
+
+.el-button--primary {
+  --el-button-text-color: var(--fb-accent-ink);
+  --el-button-hover-text-color: var(--fb-accent-ink);
+  --el-button-active-text-color: var(--fb-accent-ink);
+  --el-button-bg-color: var(--fb-accent);
+  --el-button-border-color: var(--fb-accent);
+  --el-button-hover-bg-color: var(--fb-accent-hover);
+  --el-button-hover-border-color: var(--fb-accent-hover);
+  --el-button-active-bg-color: var(--fb-primary);
+  --el-button-active-border-color: var(--fb-primary);
+}
+
+.el-button--primary.is-link,
+.el-button--primary.is-text {
+  --el-button-text-color: var(--fb-primary);
+  --el-button-hover-text-color: var(--fb-accent);
+  --el-button-active-text-color: var(--fb-primary);
+}
+
+// 卡片
+.el-card {
+  border: 1px solid var(--fb-border);
+  border-radius: var(--fb-radius);
+  background: var(--fb-bg-card);
+}
+
+.el-card.is-always-shadow {
+  box-shadow: var(--el-box-shadow-lighter);
+}
+
+.el-card__header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--fb-border);
+}
+
+.el-card__body {
+  padding: 18px;
+}
+
+// 表格
+.el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: transparent;
+  --el-table-expanded-cell-bg-color: transparent;
+  --el-table-row-hover-bg-color: var(--fb-bg-hover);
+  --el-table-current-row-bg-color: var(--fb-accent-soft);
+  --el-table-border-color: var(--fb-border);
+  --el-table-text-color: var(--fb-text);
+  --el-table-header-text-color: var(--fb-text-secondary);
+  font-size: 13px;
+  background: transparent;
+}
+
+.el-table th.el-table__cell {
+  padding: 10px 0;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: transparent;
+}
+
+.el-table td.el-table__cell {
+  padding: 10px 0;
+  background: transparent;
+}
+
+.el-table__body tr:last-child > td.el-table__cell {
+  border-bottom: 0;
+}
+
+.el-table .cell {
+  line-height: 1.45;
+}
+
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: transparent;
+}
+
+// 驾驶舱风格：去掉竖线、外框和表头底色，只保留行分隔线
+.el-table--border::after,
+.el-table--border::before,
+.el-table__inner-wrapper::before {
+  display: none;
+}
+
+.el-table--border .el-table__cell {
+  border-right: 0;
+}
+
+// 固定列需要卡片底色，避免横向滚动时内容透出
+.el-table .el-table-fixed-column--left,
+.el-table .el-table-fixed-column--right {
+  background: var(--fb-bg-card) !important;
+}
+
+// 去掉固定列自带的阴影分界线，保持无边框效果
+.el-table .el-table-fixed-column--right::before,
+.el-table .el-table-fixed-column--right::after,
+.el-table .el-table-fixed-column--left::before,
+.el-table .el-table-fixed-column--left::after {
+  box-shadow: none !important;
+}
+
+.el-table__body tr:hover > td.el-table-fixed-column--left,
+.el-table__body tr:hover > td.el-table-fixed-column--right {
+  background: var(--fb-bg-hover) !important;
+}
+
+.el-table__empty-text {
+  color: var(--fb-text-secondary);
+}
+
+// 输入框 / 选择器
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: var(--fb-radius-sm);
+  background-color: var(--fb-bg-card);
+  box-shadow: 0 0 0 1px var(--fb-border) inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  box-shadow:
+    0 0 0 1px var(--fb-primary) inset,
+    0 0 0 3px rgba(132, 204, 22, 0.14);
+}
+
+.el-form-item__label {
+  color: var(--fb-text-secondary);
+  font-weight: 650;
+}
+
+// 弹窗 / 抽屉 / 消息框
+.el-dialog {
+  border: 1px solid var(--fb-border);
+  border-radius: 16px;
+  background: var(--fb-bg-card);
+  box-shadow: var(--el-box-shadow);
+}
+
+.el-dialog__header {
+  padding-bottom: 14px;
+  margin-right: 0;
+  border-bottom: 1px solid var(--fb-border);
+}
+
+.el-dialog__footer {
+  padding-top: 14px;
+  border-top: 1px solid var(--fb-border);
+}
+
+.el-drawer {
+  background: var(--fb-bg-card);
+}
+
+.el-drawer__header {
+  padding-bottom: 14px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--fb-border);
+}
+
+.el-message-box {
+  border: 1px solid var(--fb-border);
+  border-radius: 14px;
+  background: var(--fb-bg-card);
+}
+
+.el-message {
+  border: 1px solid var(--fb-border);
+  border-radius: 999px;
+  background: var(--fb-bg-card);
+  box-shadow: var(--el-box-shadow-light);
+}
+
+// 分页
+.el-pagination.is-background .el-pager li,
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next {
+  border-radius: 7px;
+  background: var(--fb-surface-2);
+}
+
+.el-pagination.is-background .el-pager li.is-active {
+  background: var(--fb-accent);
+  color: var(--fb-accent-ink);
+}
+
+// 标签 / 下拉 / 选择器面板
+.el-tag {
+  border-radius: 999px;
+}
+
+.el-dropdown-menu,
+.el-select-dropdown,
+.el-picker-panel {
+  border: 1px solid var(--fb-border);
+  background: var(--fb-bg-card);
+}
+
+.el-dropdown-menu__item:hover,
+.el-select-dropdown__item.is-hovering {
+  background: var(--fb-bg-hover);
+  color: var(--fb-text);
+}
+
+.el-popper.is-light {
+  border-color: var(--fb-border);
+  background: var(--fb-bg-card);
+}
+
+// Tabs / 开关 / 面包屑
+.el-tabs__item.is-active {
+  color: var(--fb-primary);
+}
+
+.el-tabs__active-bar {
+  background: var(--fb-primary);
+}
+
+.el-switch.is-checked .el-switch__core {
+  border-color: var(--fb-accent);
+  background-color: var(--fb-accent);
+}
+
+.el-breadcrumb__inner,
+.el-breadcrumb__inner a {
+  color: var(--fb-text-secondary);
+  font-weight: 500;
+}
+
+.el-breadcrumb__item:last-child .el-breadcrumb__inner {
+  color: var(--fb-text);
+}
+
+.el-loading-mask {
+  background-color: var(--el-mask-color);
+}
+
+// 表格 loading 改为白色半透明遮罩
+.el-table .el-loading-mask {
+  background-color: rgba(255, 255, 255, 0.65);
+}
+
+html.dark .el-table .el-loading-mask {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+// 复选框 / 单选 / 树 / 日期选择器
+.el-checkbox {
+  --el-checkbox-checked-bg-color: var(--fb-accent);
+  --el-checkbox-checked-input-border-color: var(--fb-accent);
+  --el-checkbox-checked-icon-color: var(--fb-accent-ink);
+  --el-checkbox-checked-text-color: var(--fb-text);
+  --el-checkbox-border-radius: 4px;
+}
+
+.el-radio__input.is-checked .el-radio__inner {
+  background: var(--fb-accent);
+  border-color: var(--fb-accent);
+}
+
+.el-radio__input.is-checked .el-radio__inner::after {
+  background: var(--fb-accent-ink);
+}
+
+.el-tree {
+  --el-tree-node-hover-bg-color: var(--fb-bg-hover);
+  --el-tree-text-color: var(--fb-text);
+}
+
+.el-tree--highlight-current .el-tree-node.is-current > .el-tree-node__content {
+  background: var(--fb-accent-soft);
+  color: var(--fb-primary);
+}
+
+.el-date-table td.current:not(.disabled) .el-date-table-cell__text,
+.el-month-table td.current:not(.disabled) .el-date-table-cell__text,
+.el-year-table td.current:not(.disabled) .el-date-table-cell__text {
+  color: var(--fb-accent-ink);
+  background-color: var(--fb-accent);
+}
+
+.el-date-table td.today .el-date-table-cell__text,
+.el-month-table td.today .el-date-table-cell__text,
+.el-year-table td.today .el-date-table-cell__text {
+  color: var(--fb-primary);
+}
+
+.el-time-panel__btn.confirm {
+  color: var(--fb-primary);
+}
+
+.el-tag.el-tag--primary {
+  --el-tag-text-color: var(--fb-primary);
+  --el-tag-bg-color: var(--fb-accent-soft);
+  --el-tag-border-color: var(--fb-tag-active-border);
+}
+
+
+// 侧边栏菜单：亮色/暗色模式都保持深色外壳
+.layout-aside .el-menu {
+  --el-menu-bg-color: transparent;
+  --el-menu-text-color: var(--fb-sidebar-text);
+  --el-menu-active-color: var(--fb-sidebar-active);
+  --el-menu-hover-bg-color: var(--fb-sidebar-hover);
+  --el-menu-item-height: 42px;
+  --el-menu-sub-item-height: 40px;
+  padding: 0 8px;
+  border-right: 0;
+}
+
+.layout-aside .el-menu-item,
+.layout-aside .el-sub-menu__title {
+  margin: 2px 0;
+  border-radius: var(--fb-radius-sm);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.layout-aside .el-menu-item:hover,
+.layout-aside .el-sub-menu__title:hover {
+  background: var(--fb-sidebar-hover);
+  color: #e7eee0;
+}
+
+.layout-aside .el-menu-item.is-active {
+  background: var(--fb-sidebar-active-bg);
+  color: var(--fb-sidebar-active) !important;
+}
+
+.layout-aside .el-menu-item.is-active .el-icon,
+.layout-aside .el-sub-menu.is-active > .el-sub-menu__title .el-icon {
+  color: var(--fb-sidebar-active);
+}
+
+.layout-aside .el-sub-menu.is-active > .el-sub-menu__title {
+  color: var(--fb-sidebar-active) !important;
+}
+
+.layout-aside .el-menu--collapse .el-menu-item,
+.layout-aside .el-menu--collapse .el-sub-menu__title {
+  justify-content: center;
+  padding: 0 !important;
+}
+
+// 折叠后子菜单挂到 body，需要全局样式
+.el-menu--popup {
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid #20291d;
+  border-radius: 10px;
+  background: var(--fb-sidebar);
+}
+
+.el-menu--popup .el-menu-item {
+  border-radius: 7px;
+  color: var(--fb-sidebar-text);
+}
+
+.el-menu--popup .el-menu-item:hover {
+  background: var(--fb-sidebar-hover);
+  color: #ffffff;
+}
+
+.el-menu--popup .el-menu-item.is-active {
+  background: var(--fb-sidebar-active-bg);
+  color: var(--fb-sidebar-active) !important;
+}
+
+.sidebar-menu-popup .el-menu--popup {
+  border: 1px solid #20291d;
+  border-radius: 10px;
+  background: var(--fb-sidebar);
+}
+
+.sidebar-menu-popup .el-menu-item {
+  border-radius: 7px;
+  color: var(--fb-sidebar-text);
+}
+
+.sidebar-menu-popup .el-menu-item:hover {
+  background: var(--fb-sidebar-hover);
+  color: #ffffff;
+}
+
+.sidebar-menu-popup .el-menu-item.is-active {
+  background: var(--fb-sidebar-active-bg);
+  color: var(--fb-sidebar-active) !important;
+}
+
+.layout-aside .el-scrollbar__thumb {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+
+// 页面留白统一由 .layout-content 提供，避免和页面自身 padding 叠加
 .page-container {
-  padding: 16px;
+  padding: 0;
+}
+
+// 列表页：表格外层卡片去掉背景和边框，让表格直接落在页面背景上
+.page-container > .el-card:has(.el-table) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.page-container > .el-card:has(.el-table) > .el-card__body {
+  padding: 0;
+}
+
+// 透明卡片里的固定列跟随页面底色，避免出现白色块
+.page-container > .el-card:has(.el-table) .el-table-fixed-column--left,
+.page-container > .el-card:has(.el-table) .el-table-fixed-column--right {
+  background: var(--fb-bg) !important;
+}
+
+.page-container > .el-card:has(.el-table) .el-table__body tr:hover > td.el-table-fixed-column--left,
+.page-container > .el-card:has(.el-table) .el-table__body tr:hover > td.el-table-fixed-column--right {
+  background: var(--fb-bg-hover) !important;
 }
 
 .page-card {
-  background: var(--fb-bg-card);
-  border-radius: 8px;
+  padding: 18px;
   border: 1px solid var(--fb-border);
-  padding: 16px;
+  border-radius: var(--fb-radius);
+  background: var(--fb-bg-card);
 }
 
 .toolbar {
@@ -76,5 +700,129 @@ html.dark .el-pagination {
 .toolbar-right {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
+
+// 表格上方检索/操作区与分页使用常规字重
+.toolbar .el-button,
+.filter-form .el-button,
+.toolbar .el-form-item__label,
+.filter-form .el-form-item__label {
+  font-weight: 400;
+}
+
+// 表格上方检索区与分页使用紧凑尺寸
+.toolbar .el-button,
+.filter-form .el-button {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+
+.toolbar .el-button .el-icon,
+.filter-form .el-button .el-icon {
+  font-size: 14px;
+}
+
+.toolbar .el-input,
+.filter-form .el-input {
+  --el-input-height: 30px;
+  font-size: 12px;
+}
+
+.toolbar .el-input__wrapper,
+.toolbar .el-select__wrapper,
+.filter-form .el-input__wrapper,
+.filter-form .el-select__wrapper {
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.toolbar .el-input__inner,
+.toolbar .el-select__selected-item,
+.filter-form .el-input__inner,
+.filter-form .el-select__selected-item {
+  font-size: 12px;
+}
+
+.filter-form .el-form-item__label {
+  font-size: 12px;
+  line-height: 30px;
+}
+
+.filter-form .el-date-editor.el-range-editor {
+  --el-input-height: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 9px;
+}
+
+.filter-form .el-range-input {
+  font-size: 12px;
+}
+
+.el-pagination {
+  font-size: 12px;
+}
+
+.el-pagination button,
+.el-pagination .el-pager li {
+  min-width: 28px;
+  height: 28px;
+  line-height: 28px;
+  font-size: 12px;
+}
+
+.el-pagination .el-icon {
+  font-size: 12px;
+}
+
+.el-pagination .el-select__wrapper {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.el-pagination .el-input {
+  --el-input-height: 28px;
+  font-size: 12px;
+}
+
+.el-pagination .el-input__wrapper {
+  min-height: 28px;
+  padding: 0 7px;
+}
+
+.el-pagination .el-input__inner {
+  font-size: 12px;
+}
+
+.el-pagination,
+.el-pagination .el-pager li,
+.el-pagination.is-background .el-pager li.is-active,
+.el-pagination button,
+.el-pagination__total,
+.el-pagination__jump,
+.el-pagination__sizes {
+  font-weight: 400;
+}
+
+
+@media (max-width: 900px) {
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .toolbar-right {
+    justify-content: flex-end;
+  }
+
+  .el-dialog {
+    width: calc(100% - 32px) !important;
+  }
+}
+

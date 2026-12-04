@@ -10,6 +10,8 @@ const route = useRoute()
 
 <template>
   <el-menu
+    class="app-sidebar-menu"
+    popper-class="sidebar-menu-popup"
     :default-active="route.path"
     :collapse="collapsed"
     :collapse-transition="false"

@@ -4,7 +4,7 @@
 services:
   db:
     image: postgres:15-alpine
-    container_name: fb-db
+    container_name: llg-db
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-fastapi}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fastapi}
@@ -21,7 +21,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: fb-redis
+    container_name: llg-redis
     volumes:
       - redis_data:/data
     ports:
@@ -34,7 +34,7 @@ services:
 
   backend:
     build: ./backend
-    container_name: fb-backend
+    container_name: llg-backend
     environment:
       APP_ENV: prod
       DEBUG: "false"
@@ -59,7 +59,7 @@ services:
 
   frontend:
     build: ./frontend
-    container_name: fb-frontend
+    container_name: llg-frontend
     volumes:
       - uploads_data:/usr/share/nginx/uploads
     ports:

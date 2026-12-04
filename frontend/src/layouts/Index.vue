@@ -27,7 +27,7 @@ provide('reload', reloadPage)
 // （保证 TagsView 挂载 addView 前 affix 已就位，避免重复标签）
 tagsStore.initAffixTags(permissionStore.menus)
 
-const sidebarWidth = computed(() => (appStore.sidebarCollapsed ? '64px' : '220px'))
+const sidebarWidth = computed(() => (appStore.sidebarCollapsed ? '64px' : '248px'))
 const currentTitle = computed(() => (route.meta.title as string) || '')
 const nickname = computed(() => userStore.userInfo?.nickname || userStore.userInfo?.username || '')
 const isSuper = computed(() => userStore.isSuperuser)
@@ -53,13 +53,31 @@ async function handleLogout() {
 <template>
   <el-container class="layout">
     <el-aside :width="sidebarWidth" class="layout-aside">
-      <div class="logo" @click="router.push('/')">
-        <el-icon :size="22" color="#409eff"><Platform /></el-icon>
+      <div
+        class="logo"
+        :class="{ collapsed: appStore.sidebarCollapsed }"
+        @click="router.push('/')"
+      >
+        <div class="logo-mark">L</div>
         <span v-show="!appStore.sidebarCollapsed" class="logo-title">{{ appTitle }}</span>
       </div>
-      <el-scrollbar>
+      <el-scrollbar class="sidebar-scroll">
         <SidebarMenu :menus="permissionStore.menus" :collapsed="appStore.sidebarCollapsed" />
       </el-scrollbar>
+      <div v-show="!appStore.sidebarCollapsed" class="sidebar-footer">
+        <div class="footer-label">当前账号</div>
+        <div class="footer-row">
+          <span>角色</span>
+          <span class="footer-role">
+            <span class="footer-dot"></span>
+            {{ isSuper ? '超级管理员' : '普通用户' }}
+          </span>
+        </div>
+        <div class="footer-row">
+          <span>版本</span>
+          <span>v0.1.0</span>
+        </div>
+      </div>
     </el-aside>
 
     <el-container>
@@ -120,45 +138,125 @@ async function handleLogout() {
 }
 
 .layout-aside {
-  background: var(--fb-bg-card);
-  border-right: 1px solid var(--fb-border);
+  display: flex;
+  flex-direction: column;
+  background: var(--fb-sidebar);
+  border-right: 1px solid #1f261c;
   transition: width 0.25s;
   overflow: hidden;
+}
+
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
 }
 
 .logo {
   height: var(--fb-header-height);
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 18px;
   cursor: pointer;
-  border-bottom: 1px solid var(--fb-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   white-space: nowrap;
 }
 
+.logo.collapsed {
+  justify-content: center;
+  padding: 0;
+}
+
+.logo-mark {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--fb-accent);
+  color: var(--fb-accent-ink);
+  font-size: 17px;
+  font-weight: 850;
+}
+
 .logo-title {
+  overflow: hidden;
+  color: #e7eee0;
+  font-size: 15px;
   font-weight: 700;
-  font-size: 16px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+}
+
+.sidebar-footer {
+  margin: 10px 10px 14px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.footer-label {
+  margin-bottom: 9px;
+  color: #8d9a87;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: #b9c4b3;
+  font-size: 11px;
+}
+
+.footer-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.footer-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fb-accent);
+  box-shadow: 0 0 0 3px rgba(132, 204, 22, 0.12);
 }
 
 .layout-header {
   height: var(--fb-header-height);
-  background: var(--fb-bg-card);
-  border-bottom: 1px solid var(--fb-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 18px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--fb-border);
+  background: var(--fb-header-bg);
+  backdrop-filter: blur(10px);
 }
 
 .header-left {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .collapse-btn {
   cursor: pointer;
+  color: var(--fb-text-secondary);
+  transition: color 0.15s;
+}
+
+.collapse-btn:hover,
+.header-icon:hover {
+  color: var(--fb-primary);
 }
 
 .header-right {
@@ -169,6 +267,8 @@ async function handleLogout() {
 
 .header-icon {
   cursor: pointer;
+  color: var(--fb-text-secondary);
+  transition: color 0.15s;
 }
 
 .user-info {
@@ -179,25 +279,47 @@ async function handleLogout() {
 }
 
 .user-avatar {
-  background: var(--fb-primary);
+  background: var(--fb-accent);
+  color: var(--fb-accent-ink);
+  font-weight: 700;
 }
 
 .user-name {
   margin-left: 8px;
+  color: var(--fb-text);
   font-size: 14px;
 }
 
 .layout-main {
-  background: var(--fb-bg);
-  padding: 0;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  background: var(--fb-bg);
 }
 
 .layout-content {
   flex: 1;
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 24px 28px;
   overflow: auto;
-  padding: 16px;
+}
+
+@media (max-width: 1180px) {
+  .layout-content {
+    padding: 18px 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  .layout-content {
+    padding: 14px 16px;
+  }
+
+  .sidebar-footer {
+    display: none !important;
+  }
 }
 </style>

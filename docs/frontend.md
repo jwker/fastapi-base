@@ -43,6 +43,7 @@ src/
 ## 主题
 
 - 亮/暗主题通过 `html.dark` + CSS 变量实现（`src/styles/index.scss`）
+- 全局令牌与 Element Plus 变量映射在 `src/styles/index.scss`；暗色模式引入 Element Plus 官方 `dark/css-vars.css`，再用品牌变量覆盖
 - 切换入口在顶栏，状态存 `appStore`（持久化）
 
 ## 质量要求

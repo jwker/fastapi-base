@@ -47,7 +47,7 @@ onMounted(load)
         <span style="font-weight: 600">公告</span>
       </template>
 
-      <el-table v-loading="loading" :data="list" border stripe @row-click="openDetail">
+      <el-table v-loading="loading" :data="list" @row-click="openDetail">
         <el-table-column prop="title" label="标题" min-width="240">
           <template #default="{ row }">
             <el-tag v-if="row.is_top" type="danger" size="small" style="margin-right: 6px">置顶</el-tag>
@@ -81,7 +81,7 @@ onMounted(load)
 
     <!-- 详情抽屉 -->
     <el-drawer v-model="drawerVisible" :title="detailTitle" size="520px">
-      <div style="color: #909399; font-size: 12px; margin-bottom: 12px">
+      <div style="color: var(--fb-text-secondary); font-size: 12px; margin-bottom: 12px">
         <el-tag :type="detailMeta.type === 'announcement' ? 'primary' : 'info'" size="small" style="margin-right: 8px">
           {{ typeLabel[detailMeta.type] ?? detailMeta.type }}
         </el-tag>

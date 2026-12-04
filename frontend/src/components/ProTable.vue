@@ -191,7 +191,7 @@ defineExpose({ loadData, refresh: loadData })
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="list" :row-key="rowKey" border stripe>
+    <el-table v-loading="loading" :data="list" :row-key="rowKey">
       <el-table-column
         v-for="col in columns"
         :key="col.prop"

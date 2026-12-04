@@ -127,6 +127,7 @@ async function closeAll() {
 
 <style scoped lang="scss">
 .tags-view {
+  flex-shrink: 0;
   position: relative;
   border-bottom: 1px solid var(--fb-border);
   background: var(--fb-bg-card);
@@ -139,61 +140,70 @@ async function closeAll() {
 .tags-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: 8px;
+  padding: 8px 16px;
 }
 
 .tags-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
   font-size: 12px;
-  line-height: 20px;
-  border: 1px solid var(--fb-border);
-  border-radius: 4px;
+  line-height: 24px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   cursor: pointer;
   color: var(--fb-text-secondary);
   background: var(--fb-bg-page);
   user-select: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 
   &:hover {
     color: var(--fb-text);
+    background: var(--fb-bg-hover);
   }
 
   &.active {
-    color: #fff;
-    background: var(--fb-primary, #409eff);
-    border-color: var(--fb-primary, #409eff);
+    color: var(--fb-tag-active-text);
+    background: var(--fb-tag-active-bg);
+    border-color: var(--fb-tag-active-border);
+    font-weight: 600;
   }
 }
 
 .tags-close {
-  font-size: 12px;
+  width: 14px;
+  height: 14px;
+  font-size: 11px;
   border-radius: 50%;
-  padding: 1px;
   &:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--fb-bg-hover);
   }
 }
 
 .context-menu {
   position: fixed;
   z-index: 3000;
-  min-width: 110px;
-  padding: 4px 0;
+  min-width: 120px;
+  padding: 5px;
   background: var(--fb-bg-card);
   border: 1px solid var(--fb-border);
-  border-radius: 6px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+  border-radius: 10px;
+  box-shadow: var(--el-box-shadow-light);
 }
 
 .context-item {
-  padding: 7px 14px;
+  padding: 7px 12px;
+  border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
   &:hover {
-    background: var(--fb-bg-hover, rgba(0, 0, 0, 0.04));
+    background: var(--fb-bg-hover);
   }
 }
 </style>

@@ -172,7 +172,6 @@ onMounted(loadTree)
         v-loading="loading"
         :data="tree"
         row-key="id"
-        border
         default-expand-all
         :tree-props="{ children: 'children' }"
       >

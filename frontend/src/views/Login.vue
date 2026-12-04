@@ -42,7 +42,7 @@ async function handleLogin() {
   <div class="login-page">
     <div class="login-card">
       <div class="login-title">
-        <el-icon :size="28" color="#409eff"><Platform /></el-icon>
+        <div class="login-mark">L</div>
         <h2>{{ appTitle }}</h2>
         <p>全栈脚手架 · 前后端分离</p>
       </div>
@@ -80,19 +80,42 @@ async function handleLogin() {
 
 <style scoped lang="scss">
 .login-page {
+  position: relative;
+  overflow: hidden;
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #1f3b5f 0%, #409eff 100%);
+  padding: 24px;
+  background:
+    radial-gradient(900px 480px at 18% 8%, rgba(132, 204, 22, 0.16), transparent 60%),
+    radial-gradient(700px 420px at 85% 90%, rgba(14, 165, 233, 0.08), transparent 65%),
+    var(--fb-bg);
+}
+
+.login-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--fb-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--fb-border) 1px, transparent 1px);
+  background-size: 44px 44px;
+  opacity: 0.35;
+  mask-image: radial-gradient(600px 420px at 50% 40%, #000 0%, transparent 75%);
 }
 
 .login-card {
-  width: 380px;
+  position: relative;
+  z-index: 1;
+  width: 400px;
+  max-width: 100%;
+  padding: 36px 36px 24px;
   background: var(--fb-bg-card);
-  border-radius: 12px;
-  padding: 40px 36px 24px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--fb-border);
+  border-radius: 18px;
+  box-shadow: var(--el-box-shadow);
 }
 
 .login-title {
@@ -100,8 +123,10 @@ async function handleLogin() {
   margin-bottom: 28px;
 
   h2 {
-    margin: 10px 0 4px;
+    margin: 12px 0 4px;
+    color: var(--fb-text);
     font-size: 20px;
+    letter-spacing: -0.02em;
   }
 
   p {
@@ -110,10 +135,31 @@ async function handleLogin() {
   }
 }
 
+.login-mark {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: var(--fb-accent);
+  color: var(--fb-accent-ink);
+  font-size: 20px;
+  font-weight: 850;
+}
+
 .login-tip {
-  margin-top: 20px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--fb-border);
   text-align: center;
   color: var(--fb-text-secondary);
   font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 28px 22px 20px;
+  }
 }
 </style>

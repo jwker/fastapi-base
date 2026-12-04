@@ -1,5 +1,5 @@
 [project]
-name = "fastapi-base-backend"
+name = "lime-llm-gateway-backend"
 version = "0.1.0"
 description = "FastAPI 全栈脚手架后端"
 requires-python = ">=3.12"

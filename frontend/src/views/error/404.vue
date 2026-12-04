@@ -9,19 +9,27 @@
 <style scoped lang="scss">
 .error-page {
   height: 100%;
+  padding: 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 18px;
+  background: var(--fb-bg);
+  color: var(--fb-text);
 
   h1 {
-    font-size: 72px;
     color: var(--fb-primary);
+    font-size: clamp(72px, 12vw, 120px);
+    font-weight: 800;
+    line-height: 0.9;
+    letter-spacing: -0.06em;
+    font-variant-numeric: tabular-nums;
   }
 
   p {
     color: var(--fb-text-secondary);
+    font-size: 14px;
   }
 }
 </style>

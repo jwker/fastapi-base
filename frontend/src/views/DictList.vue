@@ -208,7 +208,7 @@ async function removeItem(item: DictItemRecord) {
           新增数据
         </el-button>
       </div>
-      <el-table v-loading="itemLoading" :data="itemList" border size="small">
+      <el-table v-loading="itemLoading" :data="itemList" size="small">
         <el-table-column prop="label" label="显示文案" min-width="100" />
         <el-table-column prop="value" label="存储值" min-width="100" />
         <el-table-column prop="sort" label="排序" width="60" />
