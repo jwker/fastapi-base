@@ -5,6 +5,8 @@ from functools import lru_cache
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_GATEWAY_ENCRYPTION_KEY = "change-me-gateway-encryption-key"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -43,6 +45,10 @@ class Settings(BaseSettings):
     # 登录失败锁定（RuoYi 同款默认：5 次 / 10 分钟，Redis 计数滑动窗口）
     LOGIN_FAIL_LIMIT: int = 5
     LOGIN_LOCK_MINUTES: int = 10
+
+    # LLM 网关
+    # 上游凭证加密密钥，只放环境变量；生产环境缺失或使用默认占位值时拒绝启动
+    GATEWAY_ENCRYPTION_KEY: str = ""
 
     # 初始化
     INIT_ADMIN_USERNAME: str = "admin"
@@ -86,6 +92,13 @@ class Settings(BaseSettings):
             if self.INIT_ADMIN_PASSWORD == "admin123":
                 raise ValueError(
                     "生产环境（APP_ENV=prod）必须修改初始超管密码 INIT_ADMIN_PASSWORD，拒绝启动"
+                )
+            if (
+                not self.GATEWAY_ENCRYPTION_KEY.strip()
+                or self.GATEWAY_ENCRYPTION_KEY == DEFAULT_GATEWAY_ENCRYPTION_KEY
+            ):
+                raise ValueError(
+                    "生产环境（APP_ENV=prod）必须设置 GATEWAY_ENCRYPTION_KEY，拒绝启动"
                 )
         return self
 

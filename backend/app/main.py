@@ -4,9 +4,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from loguru import logger
 from prometheus_fastapi_instrumentator import Instrumentator
 from slowapi.errors import RateLimitExceeded
 
@@ -23,9 +26,11 @@ from app.api.v1 import (
     stats,
     users,
 )
+from app.core import health as health_checks
+from app.core.background import gateway_background
 from app.core.config import settings
 from app.core.logging import setup_logging
-from app.core.response import AppError, app_error_handler, success
+from app.core.response import AppError, app_error_handler, error, success
 from app.middleware.audit import AuditMiddleware
 from app.middleware.log import RequestLogMiddleware
 from app.middleware.request_id import RequestIDMiddleware
@@ -38,7 +43,11 @@ async def lifespan(app: FastAPI):
         import sentry_sdk
 
         sentry_sdk.init(dsn=settings.SENTRY_DSN, environment=settings.APP_ENV)
-    yield
+    await gateway_background.start()
+    try:
+        yield
+    finally:
+        await gateway_background.stop()
 
 
 app = FastAPI(
@@ -73,6 +82,22 @@ async def rate_limit_handler(_: Request, exc: RateLimitExceeded):
     )
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_: Request, exc: RequestValidationError):
+    """管理 API 的 422 校验错误也使用统一信封。"""
+    return JSONResponse(
+        status_code=422,
+        content=error(422, "请求参数校验失败", jsonable_encoder(exc.errors())),
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_: Request, exc: Exception):
+    """兜底 500：只返回错误标识，不向客户端泄露堆栈或异常文本。"""
+    logger.error("未处理异常：{}", exc)
+    return JSONResponse(status_code=500, content=error(500, "internal_error"))
+
+
 # 路由
 app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(users.router, prefix=settings.API_V1_PREFIX)
@@ -94,7 +119,19 @@ app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads"
 
 @app.get("/health", tags=["系统"])
 async def health():
-    return success({"status": "ok"})
+    """检查数据库和 Redis；任一不可用返回 503。不检查上游端点。"""
+    database_ok = await health_checks.check_database()
+    redis_ok = await health_checks.check_redis()
+    checks = {
+        "database": "ok" if database_ok else "error",
+        "redis": "ok" if redis_ok else "error",
+    }
+    if database_ok and redis_ok:
+        return success({"status": "ok", "checks": checks})
+    return JSONResponse(
+        status_code=503,
+        content=error(503, "service_unavailable", {"status": "error", "checks": checks}),
+    )
 
 
 @app.get("/", tags=["系统"])

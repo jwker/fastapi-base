@@ -19,6 +19,7 @@ from app.services import audit as audit_service
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 EXCLUDE_PATHS = {"/docs", "/redoc", "/metrics", "/health", "/openapi.json", "/favicon.ico"}
 LOGIN_PATH_SUFFIX = "/auth/login"
+DATA_PLANE_PREFIX = "/v1"
 
 
 class AuditMiddleware:
@@ -60,11 +61,14 @@ class AuditMiddleware:
                 logger.error("审计日志写入失败", exc_info=True)
 
     def _should_audit(self, scope: Scope) -> bool:
-        return (
-            scope["type"] == "http"
-            and scope["method"] in WRITE_METHODS
-            and scope["path"] not in EXCLUDE_PATHS
-        )
+        if scope["type"] != "http" or scope["method"] not in WRITE_METHODS:
+            return False
+        path = scope["path"]
+        # 数据面 /v1 请求只写 LLM 请求日志，不进入操作审计；
+        # 管理面前缀是 /api/v1，不会命中该判断
+        if path == DATA_PLANE_PREFIX or path.startswith(DATA_PLANE_PREFIX + "/"):
+            return False
+        return path not in EXCLUDE_PATHS
 
     async def _record(
         self,

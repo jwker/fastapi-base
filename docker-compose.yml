@@ -39,6 +39,7 @@ services:
       APP_ENV: prod
       DEBUG: "false"
       SECRET_KEY: ${SECRET_KEY:-change-me-in-production-0123456789}
+      GATEWAY_ENCRYPTION_KEY: ${GATEWAY_ENCRYPTION_KEY:-}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fastapi}:${POSTGRES_PASSWORD:-fastapi}@db:5432/${POSTGRES_DB:-fastapi}
       REDIS_URL: redis://redis:6379/0
       # CORS 由后端根据 FRONTEND_PORT 派生；如需显式覆盖可设 ALLOWED_ORIGINS

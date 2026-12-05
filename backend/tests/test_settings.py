@@ -24,10 +24,11 @@ def test_prod_rejects_default_admin_password(monkeypatch):
 
 
 def test_prod_passes_when_configured(monkeypatch):
-    """prod + 已改密钥与密码 → 正常构造。"""
+    """prod + 已改密钥、密码与网关加密密钥 → 正常构造。"""
     monkeypatch.setenv("APP_ENV", "prod")
     monkeypatch.setenv("SECRET_KEY", "a-strong-random-secret-key-0123456789")
     monkeypatch.setenv("INIT_ADMIN_PASSWORD", "a-strong-password-123")
+    monkeypatch.setenv("GATEWAY_ENCRYPTION_KEY", "ZmFrZS1rZXktZm9yLXRlc3Rpbmctb25seS0zMi1ieXRlcyE=")
     s = Settings()
     assert s.is_prod
 

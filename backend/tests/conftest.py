@@ -3,6 +3,7 @@
 import os
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 # 测试环境：内存 SQLite + 测试 Redis（若不可用则跳过依赖 Redis 的用例）
@@ -12,6 +13,7 @@ os.environ["SECRET_KEY"] = "test-secret-key-0123456789-0123456789"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import httpx
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -77,8 +79,22 @@ class FakeRedis:
             return -1  # 无过期
         return int(item[1] - time.time())
 
+    async def ping(self):
+        return True
+
     async def eval(self, script, numkeys, *args):
-        """模拟 refresh 轮换 Lua 脚本：GET 比对一致才 SET（CAS 原子语义）。"""
+        """模拟网关用到的 Lua 脚本。
+
+        - RPM 自增：1 个 key + 1 个 TTL 参数，首次自增设置过期时间；
+        - refresh 轮换：1 个 key + 旧值/新值/TTL，GET 比对一致才 SET（CAS 原子语义）。
+        """
+        if numkeys == 1 and len(args) == 2:
+            key, ttl = args[0], args[1]
+            current = await self.incr(key)
+            if current == 1:
+                await self.expire(key, int(ttl))
+            return current
+
         key = args[0]
         old_token, new_token, ttl = args[1], args[2], args[3]
         stored = await self.get(key)
@@ -88,15 +104,48 @@ class FakeRedis:
         return 0
 
 
+class UpstreamMock:
+    """可配置的上游 MockTransport，记录请求并返回预设响应。
+
+    数据面测试用它替代真实上游，不启动外部服务。
+    """
+
+    def __init__(self) -> None:
+        self.requests: list[httpx.Request] = []
+        self._handler: Callable[[httpx.Request], httpx.Response] | None = None
+        self._response = httpx.Response(200, json={"ok": True})
+
+    def set_response(self, response: httpx.Response) -> None:
+        self._response = response
+
+    def set_handler(self, handler: Callable[[httpx.Request], httpx.Response]) -> None:
+        self._handler = handler
+
+    def _dispatch(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if self._handler is not None:
+            return self._handler(request)
+        return self._response
+
+    @property
+    def transport(self) -> httpx.MockTransport:
+        return httpx.MockTransport(self._dispatch)
+
+
 @pytest.fixture(autouse=True)
 def fake_redis(monkeypatch):
     """用内存 FakeRedis 替换真实 Redis，避免测试依赖外部服务。"""
     from app.core import redis as redis_module
 
     fake = FakeRedis()
-    for name in ("get", "set", "setex", "delete", "eval", "incr", "expire", "ttl"):
+    for name in ("get", "set", "setex", "delete", "eval", "incr", "expire", "ttl", "ping"):
         monkeypatch.setattr(redis_module.redis_client, name, getattr(fake, name))
     yield fake
+
+
+@pytest.fixture
+def upstream_mock() -> UpstreamMock:
+    return UpstreamMock()
 
 
 @pytest_asyncio.fixture(autouse=True)
