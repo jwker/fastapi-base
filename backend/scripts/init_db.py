@@ -12,6 +12,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.security import hash_password
 from app.models.config import SysConfig
 from app.models.dict import DictItem, DictType
+from app.models.gateway import GatewaySetting
 from app.models.menu import Menu
 from app.models.permission import Permission
 from app.models.role import Role
@@ -52,6 +53,21 @@ PERMISSIONS: list[dict] = [
     # 通知公告
     {"name": "公告查询", "code": "announce:read", "resource": "announce", "action": "read"},
     {"name": "公告维护", "code": "announce:write", "resource": "announce", "action": "write"},
+    # 网关管理
+    {"name": "渠道查询", "code": "channel:read", "resource": "gateway", "action": "read"},
+    {"name": "渠道创建", "code": "channel:create", "resource": "gateway", "action": "create"},
+    {"name": "渠道编辑", "code": "channel:update", "resource": "gateway", "action": "update"},
+    {"name": "渠道删除", "code": "channel:delete", "resource": "gateway", "action": "delete"},
+    {"name": "模型查询", "code": "model:read", "resource": "gateway", "action": "read"},
+    {"name": "模型维护", "code": "model:write", "resource": "gateway", "action": "write"},
+    {"name": "密钥查询", "code": "key:read", "resource": "gateway", "action": "read"},
+    {"name": "密钥创建", "code": "key:create", "resource": "gateway", "action": "create"},
+    {"name": "密钥编辑", "code": "key:update", "resource": "gateway", "action": "update"},
+    {"name": "密钥吊销", "code": "key:delete", "resource": "gateway", "action": "delete"},
+    {"name": "网关设置", "code": "gateway:config", "resource": "gateway", "action": "config"},
+    # 运营监控
+    {"name": "用量查询", "code": "usage:read", "resource": "ops", "action": "read"},
+    {"name": "请求日志查询", "code": "log:read", "resource": "ops", "action": "read"},
 ]
 
 # 角色：code -> (名称, 描述, 权限码集合)
@@ -85,6 +101,19 @@ ROLES: dict[str, tuple[str, str, list[str]]] = {
             "config:write",
             "announce:read",
             "announce:write",
+            "channel:read",
+            "channel:create",
+            "channel:update",
+            "channel:delete",
+            "model:read",
+            "model:write",
+            "key:read",
+            "key:create",
+            "key:update",
+            "key:delete",
+            "usage:read",
+            "log:read",
+            "gateway:config",
         ],
     ),
     "user": (
@@ -193,6 +222,72 @@ MENUS: list[dict] = [
         "permission_code": "file:read",
         "children": [],
     },
+    {
+        "name": "网关管理",
+        "path": "/gateway",
+        "component": "Layout",
+        "icon": "Connection",
+        "permission_code": None,
+        "children": [
+            {
+                "name": "渠道与端点",
+                "path": "/gateway/channels",
+                "component": "ChannelList",
+                "icon": "Connection",
+                "permission_code": "channel:read",
+                "children": [],
+            },
+            {
+                "name": "模型与绑定",
+                "path": "/gateway/models",
+                "component": "ModelList",
+                "icon": "Cpu",
+                "permission_code": "model:read",
+                "children": [],
+            },
+            {
+                "name": "虚拟密钥",
+                "path": "/gateway/keys",
+                "component": "VirtualKeyList",
+                "icon": "Key",
+                "permission_code": "key:read",
+                "children": [],
+            },
+            {
+                "name": "网关设置",
+                "path": "/gateway/settings",
+                "component": "GatewaySettings",
+                "icon": "Setting",
+                "permission_code": "gateway:config",
+                "children": [],
+            },
+        ],
+    },
+    {
+        "name": "运营监控",
+        "path": "/ops",
+        "component": "Layout",
+        "icon": "DataLine",
+        "permission_code": None,
+        "children": [
+            {
+                "name": "用量与成本",
+                "path": "/ops/usage",
+                "component": "UsageList",
+                "icon": "TrendCharts",
+                "permission_code": "usage:read",
+                "children": [],
+            },
+            {
+                "name": "请求日志",
+                "path": "/ops/logs",
+                "component": "RequestLogList",
+                "icon": "List",
+                "permission_code": "log:read",
+                "children": [],
+            },
+        ],
+    },
 ]
 
 # 字典种子：type -> (名称, 备注, [(label, value, sort, is_default), ...])
@@ -200,6 +295,28 @@ MENUS: list[dict] = [
 CONFIGS: list[tuple[str, str, str, str]] = [
     ("site_name", "FastAPI Base", "string", "站点名称，前端标题等处展示"),
     ("upload_max_size", "10", "int", "单文件上传大小上限（MB），业务侧校验"),
+]
+
+# 网关默认设置：(key, value, value_type, group_name, description)
+GATEWAY_SETTINGS: list[tuple[str, str, str, str, str]] = [
+    ("connect_timeout", "10", "int", "timeout", "连接超时（秒）"),
+    ("first_token_timeout", "30", "int", "timeout", "首 Token 超时（秒）"),
+    ("total_timeout", "60", "int", "timeout", "总超时（秒）"),
+    ("retry_count", "2", "int", "timeout", "首次尝试之外的重试次数"),
+    ("backoff_ms", "500", "int", "timeout", "指数退避起始间隔（毫秒）"),
+    (
+        "retry_status_codes",
+        "[429, 500, 502, 503, 504, 529]",
+        "json",
+        "timeout",
+        "可重试状态码列表",
+    ),
+    ("default_rpm", "60", "int", "rate_limit", "默认 RPM"),
+    ("log_sample_rate", "100", "int", "log", "请求日志采样率，P0 固定 100%"),
+    ("log_queue_limit", "10000", "int", "log", "异步日志队列长度上限"),
+    ("record_request_body", "false", "bool", "security", "记录请求正文，P1 可用"),
+    ("record_response_body", "false", "bool", "security", "记录响应正文，P1 可用"),
+    ("cache_enabled", "false", "bool", "cache", "精确缓存开关，P1"),
 ]
 
 # 值与业务代码实际存储值对齐：
@@ -253,6 +370,22 @@ async def init_configs(db) -> None:
         ).scalar_one_or_none()
         if exists is None:
             db.add(SysConfig(key=key, value=value, value_type=value_type, remark=remark))
+
+
+async def init_gateway_settings(db) -> None:
+    """网关默认设置，按 key 增量补缺；已存在的设置不覆盖。"""
+    for key, value, value_type, group_name, description in GATEWAY_SETTINGS:
+        exists = await db.get(GatewaySetting, key)
+        if exists is None:
+            db.add(
+                GatewaySetting(
+                    key=key,
+                    value=value,
+                    value_type=value_type,
+                    group_name=group_name,
+                    description=description,
+                )
+            )
 
 
 async def init_dicts(db) -> None:
@@ -365,7 +498,19 @@ async def init_menus(db, roles: dict[str, Role]) -> None:
     await sync(MENUS)
 
     all_menus = (await db.execute(select(Menu))).scalars().all()
-    for code in ("admin", "user"):
+    # 网关与运营菜单只分配给 admin；其余菜单保持 admin + user 原有分配
+    restricted_prefixes = ("/gateway", "/ops")
+    admin_menus = list(all_menus)
+    user_menus = [
+        menu
+        for menu in all_menus
+        if not any(
+            menu.path == prefix or menu.path.startswith(prefix + "/")
+            for prefix in restricted_prefixes
+        )
+    ]
+    assignments = {"admin": admin_menus, "user": user_menus}
+    for code, menus in assignments.items():
         role = roles.get(code)
         if not role:
             continue
@@ -375,7 +520,7 @@ async def init_menus(db, roles: dict[str, Role]) -> None:
                 select(Role).where(Role.id == role.id).options(selectinload(Role.menus))
             )
         ).scalar_one()
-        loaded.menus = list(all_menus)
+        loaded.menus = list(menus)
 
 
 async def main() -> None:
@@ -389,10 +534,12 @@ async def main() -> None:
             await init_menus(db, roles)
             await init_configs(db)
             await init_dicts(db)
+            await init_gateway_settings(db)
         await db.commit()
         print(
             f"初始化完成：权限 {len(PERMISSIONS)} 个，角色 {len(ROLES)} 个，"
-            f"配置 {len(CONFIGS)} 个，字典 {len(DICTS)} 个，超管 "
+            f"配置 {len(CONFIGS)} 个，字典 {len(DICTS)} 个，"
+            f"网关设置 {len(GATEWAY_SETTINGS)} 个，超管 "
             f"{settings.INIT_ADMIN_USERNAME}/{settings.INIT_ADMIN_PASSWORD}"
         )
 

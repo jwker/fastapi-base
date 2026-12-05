@@ -119,15 +119,19 @@ async def test_settings_read_cache_and_invalidation(client, admin_headers, db):
     first = await client.get(f"{BASE}/settings", headers=admin_headers)
     assert _items(first.json()["data"]["groups"])["connect_timeout"]["value"] == 10
 
-    db.add(
-        GatewaySetting(
-            key="connect_timeout",
-            value="99",
-            value_type="int",
-            group_name="timeout",
-            description="测试直写数据库",
+    row = await db.get(GatewaySetting, "connect_timeout")
+    if row is None:
+        db.add(
+            GatewaySetting(
+                key="connect_timeout",
+                value="99",
+                value_type="int",
+                group_name="timeout",
+                description="测试直写数据库",
+            )
         )
-    )
+    else:
+        row.value = "99"
     await db.commit()
 
     cached = await client.get(f"{BASE}/settings", headers=admin_headers)

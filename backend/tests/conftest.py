@@ -156,7 +156,14 @@ async def setup_db():
         await conn.run_sync(Base.metadata.create_all)
 
     from app.core.database import AsyncSessionLocal
-    from scripts.init_db import init_configs, init_dicts, init_menus, init_permissions, init_roles
+    from scripts.init_db import (
+        init_configs,
+        init_dicts,
+        init_gateway_settings,
+        init_menus,
+        init_permissions,
+        init_roles,
+    )
 
     async with AsyncSessionLocal() as db:
         with db.no_autoflush:
@@ -165,6 +172,7 @@ async def setup_db():
             await init_menus(db, roles)
             await init_configs(db)
             await init_dicts(db)
+            await init_gateway_settings(db)
         await db.commit()
 
     yield
