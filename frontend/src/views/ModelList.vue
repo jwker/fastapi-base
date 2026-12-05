@@ -323,6 +323,7 @@ onMounted(() => {
 
 <template>
   <div class="page-container">
+    <h2 class="page-title">模型与绑定</h2>
     <el-card shadow="never">
       <div class="toolbar">
         <div class="toolbar-left">

@@ -87,6 +87,7 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://fastapi:fastapi@localhost:5433/fastapi
       REDIS_URL: redis://localhost:6379/0
       SECRET_KEY: e2e-secret-key-for-ci
+      GATEWAY_ENCRYPTION_KEY: e2e-gateway-encryption-key
       ALLOWED_ORIGINS: http://localhost:4173
     steps:
       - uses: actions/checkout@v4
@@ -115,6 +116,7 @@ jobs:
         run: |
           PYTHONPATH=. uv run alembic upgrade head
           PYTHONPATH=. uv run python scripts/init_db.py
+          PYTHONPATH=. uv run python scripts/seed_gateway_demo.py
       - name: Start backend
         working-directory: backend
         run: |

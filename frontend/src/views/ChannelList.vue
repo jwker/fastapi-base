@@ -334,6 +334,7 @@ onMounted(load)
 
 <template>
   <div class="page-container">
+    <h2 class="page-title">渠道与端点</h2>
     <el-card shadow="never">
       <div class="toolbar">
         <div class="toolbar-left">

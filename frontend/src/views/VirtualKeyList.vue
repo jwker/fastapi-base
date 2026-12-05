@@ -198,6 +198,7 @@ onMounted(() => {
 
 <template>
   <div class="page-container">
+    <h2 class="page-title">虚拟密钥</h2>
     <el-card shadow="never">
       <div class="toolbar">
         <div class="toolbar-left">

@@ -49,6 +49,9 @@ migrate: ## 执行数据库迁移
 init-db: ## 初始化权限/角色/超管/菜单数据
 	cd backend && PYTHONPATH=. uv run python scripts/init_db.py
 
+seed-demo: ## 写入 E2E/演示用网关数据（幂等，不属于 P0 种子）
+	cd backend && PYTHONPATH=. GATEWAY_ENCRYPTION_KEY=$${GATEWAY_ENCRYPTION_KEY:-e2e-demo-key} uv run python scripts/seed_gateway_demo.py
+
 up: ## Docker 一键启动全部服务
 	docker compose up -d --build
 

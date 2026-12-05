@@ -119,6 +119,7 @@ onMounted(load)
 
 <template>
   <div class="page-container">
+    <h2 class="page-title">请求日志</h2>
     <el-card shadow="never">
       <div class="filter-grid">
         <label>开始时间<el-input v-model="filters.start" type="datetime-local" /></label>

@@ -131,6 +131,7 @@ onMounted(() => {
 
 <template>
   <div v-loading="loading" class="page-container usage-page">
+    <h2 class="page-title">用量与成本</h2>
     <el-card shadow="never" class="filter-card">
       <div class="filter-row">
         <label>开始日期<el-input v-model="filters.start_date" type="date" /></label>
