@@ -48,7 +48,7 @@ cd frontend && pnpm exec playwright test e2e/auth.spec.ts
 - **统一响应**：路由一律返回 `success(data, message)`，得到 `{code: 0, message, data}`；业务异常抛 `AppError(http_code, message)`，由 `app_error_handler` 转成 `{code: <http状态码>, message, data}` 并返回对应 HTTP 状态码。
 - **认证与权限**：`core/deps.py` 提供 `CurrentUser` 与 `require_permission("user:read")` 依赖工厂。超管 `is_superuser` 视为拥有 `"*"`，跳过所有校验。
 - **中间件**：Starlette 的 `add_middleware` 是 `insert(0)`，**后注册的在外层**。`main.py` 注册顺序为 Audit → Log → CORS → RequestID，故实际执行顺序是 RequestID → CORS → Log → Audit（先注册者最内层）。`AuditMiddleware` 是纯 ASGI 中间件（不是 `BaseHTTPMiddleware`），因为它要旁路缓存请求体；仅审计 POST/PUT/PATCH/DELETE，写库失败不影响业务响应。
-- **数据库**：全异步 SQLAlchemy 2.0；主键统一用 `app.core.database.BigIntPK`（PG 用 BIGINT，SQLite 降级 INTEGER 以保证自增）。新增模型必须在 `app/models/__init__.py` 导出，否则 Alembic autogenerate 和初始化脚本看不到表。
+- **数据库**：全异步 SQLAlchemy 2.0；业务表主键统一用 `app.core.database.BigIntPK`（PG 用 BIGINT，SQLite 降级 INTEGER 以保证自增）；LLM 网关的 `gateway_settings` 例外，使用字符串 `key` 主键。新增模型必须在 `app/models/__init__.py` 导出，否则 Alembic autogenerate 和初始化脚本看不到表。
 - **Redis**：`core/redis.py` 定义键前缀（refresh token `app:auth:refresh:{user_id}`、Access 黑名单 `app:auth:blacklist:{jti}`、登录失败计数 `app:auth:login_fail:{username}`）。Refresh Token 每次刷新轮换。
 - **路由挂载**：全部 router 在 `main.py` 以 `settings.API_V1_PREFIX`（`/api/v1`）挂载；另外全局有 `/health`、`/metrics`、`/uploads`（StaticFiles）。
 - **种子数据**：`scripts/init_db.py` 幂等写入权限码、角色、超管、菜单树。新增模块要把权限码加到 `PERMISSIONS`、必要时补角色权限与菜单项。Docker 启动命令会自动执行迁移 + 种子。
@@ -80,6 +80,14 @@ cd frontend && pnpm exec playwright test e2e/auth.spec.ts
 ## 运行模式
 
 `docker compose up -d --build`（全 Docker，compose 注入容器内连接串）、`docker compose up -d db redis` + 本地代码（混合）、纯本地。全 Docker 时 `backend/.env` 与 `frontend/.env` 不生效，以 compose 写死环境变量为准。
+
+## LLM 网关需求与原型对齐
+
+- 需求唯一来源：仓库同级目录 `../agents-docs/lime-llm-gateway/llm-gateway-requirements-v2.md`（当前第十轮，2026-12-05）。
+- 视觉和交互参考：同目录 `llm-gateway-admin-prototype-v3.html`；原型不是规范，冲突时以需求文档为准。
+- 变更顺序：需求文档 → 原型 → 代码和测试。文档没写的先补文档，不从原型反推需求。
+- 原型里的演示数据不是种子数据；种子只包含权限、菜单、`admin` 角色和默认设置。
+- 开发或评审前先读对应章节和原型页面；实现和测试完成后回查受影响章节和验收项。
 
 ## 提交约定
 
