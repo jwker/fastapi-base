@@ -242,8 +242,19 @@ async def update_endpoint(
 
     if extra_headers_provided:
         if extra_headers:
+            merged = {}
+            if endpoint.extra_headers_ciphertext:
+                try:
+                    merged = json.loads(decrypt_secret(endpoint.extra_headers_ciphertext))
+                except (GatewayCryptoError, ValueError):
+                    merged = {}
+            for key, value in extra_headers.items():
+                if value:
+                    merged[key] = value
+                elif key in merged:
+                    continue
             endpoint.extra_headers_ciphertext = encrypt_secret(
-                json.dumps(extra_headers, ensure_ascii=False)
+                json.dumps(merged, ensure_ascii=False)
             )
         else:
             endpoint.extra_headers_ciphertext = None

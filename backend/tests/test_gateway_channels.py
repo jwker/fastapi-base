@@ -333,6 +333,26 @@ async def test_update_endpoint_replaces_credential(client, admin_headers, db):
 
 
 @pytest.mark.asyncio
+async def test_update_endpoint_blank_headers_keep_existing_values(client, admin_headers, db):
+    channel = await _create_channel(client, admin_headers)
+    endpoint = await _create_endpoint(
+        client, admin_headers, channel["id"], extra_headers={"X-Trace": "v1"}
+    )
+
+    resp = await client.put(
+        f"{BASE}/endpoints/{endpoint['id']}",
+        headers=admin_headers,
+        json={"extra_headers": {"X-Trace": "", "X-New": "v2"}},
+    )
+    assert resp.status_code == 200
+
+    db.expire_all()
+    row = await db.get(GatewayChannelEndpoint, endpoint["id"])
+    headers = json.loads(decrypt_secret(row.extra_headers_ciphertext))
+    assert headers == {"X-Trace": "v1", "X-New": "v2"}
+
+
+@pytest.mark.asyncio
 async def test_update_endpoint_headers_none_keeps_and_empty_clears(client, admin_headers, db):
     channel = await _create_channel(client, admin_headers)
     endpoint = await _create_endpoint(
