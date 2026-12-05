@@ -1,10 +1,14 @@
-"""上游请求转发：请求体原样透传、鉴权头替换和必要请求头保留。
+"""上游请求转发：请求体透传、鉴权替换、超时与首 Token 计时。
 
-WP8 会在此基础上增加候选构建、超时、重试、故障转移与被动健康；
-这里只处理 WP7 的单端点透传。
+候选选择、重试和故障转移在数据面入口完成；这里只负责单次上游调用。
 """
 
+import asyncio
 import json
+import random
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from dataclasses import dataclass
 
 import httpx
 from fastapi.responses import Response, StreamingResponse
@@ -32,6 +36,44 @@ SKIP_REQUEST_HEADERS = HOP_BY_HOP | {
     "authorization",
     "x-api-key",
 }
+
+
+class UpstreamTimeoutError(Exception):
+    pass
+
+
+class UpstreamConnectionError(Exception):
+    pass
+
+
+@dataclass
+class UpstreamResult:
+    status_code: int
+    headers: httpx.Headers
+    first_token_ms: int | None
+    latency_ms: int
+    content: bytes | None = None
+    body_iterator: AsyncIterator[bytes] | None = None
+    _close: Callable[[], Awaitable[None]] | None = None
+
+    async def aclose(self) -> None:
+        if self._close is not None:
+            close, self._close = self._close, None
+            await close()
+
+    def to_response(self) -> Response:
+        headers = _safe_response_headers(self.headers)
+        if self.body_iterator is not None:
+            return StreamingResponse(
+                self.body_iterator,
+                status_code=self.status_code,
+                headers=headers,
+            )
+        return Response(
+            content=self.content or b"",
+            status_code=self.status_code,
+            headers=headers,
+        )
 
 
 def build_upstream_url(base_url: str, request_path: str) -> str:
@@ -67,8 +109,7 @@ def build_upstream_headers(
     }
     headers.update(_decrypt_json_headers(endpoint.extra_headers_ciphertext))
 
-    credential_ciphertext = endpoint.credential_ciphertext or channel.credential_ciphertext
-    credential = decrypt_secret(credential_ciphertext)
+    credential = decrypt_secret(endpoint.credential_ciphertext or channel.credential_ciphertext)
     if endpoint.auth_type == "bearer":
         headers["authorization"] = f"Bearer {credential}"
     elif endpoint.auth_type == "x-api-key":
@@ -106,7 +147,36 @@ def _safe_response_headers(headers: httpx.Headers) -> dict[str, str]:
     }
 
 
-async def forward_request(
+def resolve_timeouts(endpoint, channel, values: dict) -> tuple[float, float, float]:
+    total = endpoint.timeout_seconds or channel.timeout_seconds or values.get("total_timeout", 60)
+    return (
+        float(values.get("connect_timeout", 10)),
+        float(values.get("first_token_timeout", 30)),
+        float(total),
+    )
+
+
+def compute_backoff_seconds(attempt_index: int, base_ms: int, rng=None) -> float:
+    rng = rng or random
+    base = max(0, base_ms) / 1000 * (2**attempt_index)
+    return base * rng.uniform(0.8, 1.2)
+
+
+def parse_retry_after(headers: Mapping[str, str]) -> int:
+    value = None
+    for key, item in headers.items():
+        if key.lower() == "retry-after":
+            value = item
+            break
+    if value is None:
+        return 0
+    try:
+        return max(0, int(str(value).strip()))
+    except (TypeError, ValueError):
+        return 0
+
+
+async def send_request(
     *,
     method: str,
     request_path: str,
@@ -117,41 +187,105 @@ async def forward_request(
     endpoint: GatewayChannelEndpoint,
     channel: GatewayChannel,
     incoming_headers: dict[str, str],
-) -> Response:
+    connect_timeout: float,
+    first_token_timeout: float,
+) -> UpstreamResult:
     url = build_upstream_url(endpoint.base_url, request_path)
     headers = build_upstream_headers(incoming_headers, endpoint, channel)
     body = prepare_request_body(raw_body, protocol, payload, stream)
-    client = httpx.AsyncClient(timeout=60.0, transport=TRANSPORT)
+    client_kwargs: dict = {
+        "timeout": httpx.Timeout(
+            connect=connect_timeout,
+            read=None,
+            write=connect_timeout,
+            pool=connect_timeout,
+        )
+    }
+    if TRANSPORT is not None:
+        client_kwargs["transport"] = TRANSPORT
+    elif channel.proxy_url:
+        client_kwargs["proxy"] = channel.proxy_url
+    client = httpx.AsyncClient(**client_kwargs)
+    started = time.perf_counter()
+
+    try:
+        request = client.build_request(method, url, headers=headers, content=body)
+        upstream = await client.send(request, stream=True)
+    except httpx.TimeoutException:
+        await client.aclose()
+        raise UpstreamTimeoutError from None
+    except httpx.HTTPError:
+        await client.aclose()
+        raise UpstreamConnectionError from None
+
+    iterator = upstream.aiter_bytes()
+    try:
+        first_chunk = await asyncio.wait_for(anext(iterator), timeout=first_token_timeout)
+        first_token_ms = int((time.perf_counter() - started) * 1000)
+    except StopAsyncIteration:
+        first_chunk = b""
+        first_token_ms = None
+    except TimeoutError:
+        await upstream.aclose()
+        await client.aclose()
+        raise UpstreamTimeoutError from None
+    except httpx.TimeoutException:
+        await upstream.aclose()
+        await client.aclose()
+        raise UpstreamTimeoutError from None
+    except httpx.HTTPError:
+        await upstream.aclose()
+        await client.aclose()
+        raise UpstreamConnectionError from None
 
     if stream:
-        request = client.build_request(method, url, headers=headers, content=body)
-        try:
-            upstream = await client.send(request, stream=True)
-        except Exception:
-            await client.aclose()
-            raise
 
-        async def iterator():
+        async def iterator_with_first():
             try:
-                async for chunk in upstream.aiter_bytes():
+                if first_chunk:
+                    yield first_chunk
+                async for chunk in iterator:
                     yield chunk
             finally:
                 await upstream.aclose()
                 await client.aclose()
 
-        return StreamingResponse(
-            iterator(),
+        return UpstreamResult(
             status_code=upstream.status_code,
-            headers=_safe_response_headers(upstream.headers),
+            headers=upstream.headers,
+            first_token_ms=first_token_ms,
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            body_iterator=iterator_with_first(),
+            _close=_close_upstream(upstream, client),
         )
 
+    chunks = [first_chunk] if first_chunk else []
     try:
-        response = await client.request(method, url, headers=headers, content=body)
-    finally:
+        async for chunk in iterator:
+            chunks.append(chunk)
+    except httpx.TimeoutException:
+        await upstream.aclose()
+        await client.aclose()
+        raise UpstreamTimeoutError from None
+    except httpx.HTTPError:
+        await upstream.aclose()
+        await client.aclose()
+        raise UpstreamConnectionError from None
+
+    await upstream.aclose()
+    await client.aclose()
+    return UpstreamResult(
+        status_code=upstream.status_code,
+        headers=upstream.headers,
+        first_token_ms=first_token_ms,
+        latency_ms=int((time.perf_counter() - started) * 1000),
+        content=b"".join(chunks),
+    )
+
+
+def _close_upstream(upstream: httpx.Response, client: httpx.AsyncClient):
+    async def close():
+        await upstream.aclose()
         await client.aclose()
 
-    return Response(
-        content=response.content,
-        status_code=response.status_code,
-        headers=_safe_response_headers(response.headers),
-    )
+    return close

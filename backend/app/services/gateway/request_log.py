@@ -41,6 +41,8 @@ async def write_request_log(
     stream: bool = False,
     route_decision: dict[str, Any] | None = None,
     upstream_model_id: str | None = None,
+    retry_count: int = 0,
+    first_token_ms: int | None = None,
 ) -> None:
     binding = endpoint_row[0] if endpoint_row else None
     endpoint = endpoint_row[1] if endpoint_row else None
@@ -62,7 +64,8 @@ async def write_request_log(
         error_code=error_code,
         error_message=error_message[:500] if error_message else None,
         latency_ms=latency_ms,
-        retry_count=0,
+        first_token_ms=first_token_ms,
+        retry_count=retry_count,
         route_decision=route_decision,
         client_ip=_client_ip(request),
         user_agent=request.headers.get("user-agent", "")[:255],

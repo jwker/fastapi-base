@@ -1,9 +1,9 @@
 """数据面 FastAPI 子应用：/v1 入口、协议识别、鉴权和最小透传。"""
 
+import asyncio
 import time
 from datetime import UTC
 
-import httpx
 from fastapi import FastAPI, Request
 from loguru import logger
 from sqlalchemy import select
@@ -16,7 +16,18 @@ from app.models.gateway import (
     GatewayModel,
     GatewayModelBinding,
 )
-from app.services.gateway import errors, proxy, rate_limit, request_log, routing, validation
+from app.services.gateway import (
+    errors,
+    health,
+    proxy,
+    rate_limit,
+    request_log,
+    routing,
+    validation,
+)
+from app.services.gateway import (
+    settings as settings_service,
+)
 from app.services.gateway.virtual_key import (
     VirtualKeyAuthError,
     authenticate_virtual_key,
@@ -47,6 +58,195 @@ async def _safe_log(db, **kwargs) -> None:
         await request_log.write_request_log(db, **kwargs)
     except Exception:
         logger.exception("数据面请求日志写入失败")
+
+
+def _decision_reason(candidates) -> str:
+    if len(candidates) == 1:
+        return "唯一候选"
+    if len({candidate.binding.priority for candidate in candidates}) == 1:
+        return "加权"
+    return "优先级"
+
+
+async def _execute_attempts(
+    db,
+    request: Request,
+    *,
+    protocol: str,
+    payload: dict,
+    stream: bool,
+    raw_body: bytes,
+    candidates,
+    values: dict,
+    started: float,
+) -> dict:
+    retry_count = int(values.get("retry_count", 2))
+    max_attempts = 1 + retry_count
+    retry_codes = {int(code) for code in values.get("retry_status_codes") or []}
+    backoff_ms = int(values.get("backoff_ms", 500))
+    overall_total = float(values.get("total_timeout", 60))
+
+    attempts: list[dict] = []
+    last_result = None
+    last_result_row = None
+    last_error = None
+    last_row = None
+    index = 0
+    attempt_no = 0
+    non_429_failures = 0
+    extra_429_retry = False
+
+    def remaining() -> float:
+        return overall_total - (time.perf_counter() - started)
+
+    while index < len(candidates) and attempt_no < max_attempts:
+        if remaining() <= 0:
+            last_error = last_error or "timeout"
+            break
+
+        candidate = candidates[index]
+        row = (candidate.binding, candidate.endpoint, candidate.channel)
+        connect_timeout, first_token_timeout, attempt_total = proxy.resolve_timeouts(
+            candidate.endpoint, candidate.channel, values
+        )
+        budget = min(attempt_total, remaining())
+        if budget <= 0:
+            last_error = "timeout"
+            break
+
+        attempt_no += 1
+        attempt_start = time.perf_counter()
+        last_row = row
+        try:
+            async with asyncio.timeout(budget):
+                result = await proxy.send_request(
+                    method=request.method,
+                    request_path=request.url.path,
+                    raw_body=raw_body,
+                    protocol=protocol,
+                    payload=payload,
+                    stream=stream,
+                    endpoint=candidate.endpoint,
+                    channel=candidate.channel,
+                    incoming_headers=dict(request.headers),
+                    connect_timeout=connect_timeout,
+                    first_token_timeout=first_token_timeout,
+                )
+        except (proxy.UpstreamTimeoutError, TimeoutError):
+            latency_ms = int((time.perf_counter() - attempt_start) * 1000)
+            attempts.append(
+                {
+                    "endpoint_id": candidate.endpoint.id,
+                    "status": None,
+                    "error": "timeout",
+                    "latency_ms": latency_ms,
+                    "result": "超时，切换候选",
+                }
+            )
+            await health.record_failure(db, candidate.endpoint)
+            last_error = "timeout"
+            index += 1
+            delay = proxy.compute_backoff_seconds(non_429_failures, backoff_ms)
+            non_429_failures += 1
+            if delay >= remaining():
+                break
+            await asyncio.sleep(delay)
+            continue
+        except proxy.UpstreamConnectionError:
+            latency_ms = int((time.perf_counter() - attempt_start) * 1000)
+            attempts.append(
+                {
+                    "endpoint_id": candidate.endpoint.id,
+                    "status": None,
+                    "error": "connection_error",
+                    "latency_ms": latency_ms,
+                    "result": "连接失败，切换候选",
+                }
+            )
+            await health.record_failure(db, candidate.endpoint)
+            last_error = "connection"
+            index += 1
+            delay = proxy.compute_backoff_seconds(non_429_failures, backoff_ms)
+            non_429_failures += 1
+            if delay >= remaining():
+                break
+            await asyncio.sleep(delay)
+            continue
+
+        latency_ms = int((time.perf_counter() - attempt_start) * 1000)
+        status = result.status_code
+        retryable = status == 429 or status in retry_codes
+
+        if not retryable:
+            attempts.append(
+                {
+                    "endpoint_id": candidate.endpoint.id,
+                    "status": status,
+                    "error": None if status < 400 else "upstream_status",
+                    "latency_ms": latency_ms,
+                    "result": "成功" if status < 400 else "上游错误",
+                }
+            )
+            await health.record_success(db, candidate.endpoint)
+            if last_result is not None:
+                await last_result.aclose()
+            return {
+                "result": result,
+                "last_result": None,
+                "final_row": row,
+                "attempts": attempts,
+                "last_error": None,
+                "retry_count": max(0, attempt_no - 1),
+            }
+
+        attempts.append(
+            {
+                "endpoint_id": candidate.endpoint.id,
+                "status": status,
+                "error": "rate_limit_exceeded" if status == 429 else "upstream_status",
+                "latency_ms": latency_ms,
+                "result": "429，立即切换候选" if status == 429 else "失败，切换候选",
+            }
+        )
+        await health.record_failure(db, candidate.endpoint)
+        if last_result is not None:
+            await last_result.aclose()
+        last_result = result
+        last_result_row = row
+        last_error = f"status:{status}"
+
+        if status == 429:
+            retry_after = proxy.parse_retry_after(result.headers)
+            has_next = index + 1 < len(candidates) and attempt_no < max_attempts
+            if has_next:
+                index += 1
+                continue
+            if (
+                not extra_429_retry
+                and retry_after > 0
+                and retry_after < remaining()
+                and attempt_no < max_attempts
+            ):
+                extra_429_retry = True
+                await asyncio.sleep(retry_after)
+                continue
+            break
+
+        delay = proxy.compute_backoff_seconds(non_429_failures, backoff_ms)
+        non_429_failures += 1
+        if delay >= remaining():
+            break
+        await asyncio.sleep(delay)
+        index += 1
+
+    return {
+        "result": None,
+        "last_result": last_result,
+        "final_row": last_result_row or last_row,
+        "attempts": attempts,
+        "last_error": last_error,
+        "retry_count": max(0, attempt_no - 1),
+    }
 
 
 async def _handle_proxy(
@@ -95,86 +295,103 @@ async def _handle_proxy(
 
         try:
             model = await routing.resolve_model(db, model_name)
-            endpoint_row = await routing.select_endpoint(db, model, protocol)
+            required = routing.required_capabilities(protocol, payload)
+            candidates = await routing.build_candidates(db, model, protocol, required)
         except routing.RoutingError as exc:
             return errors.render_error(protocol, exc.http_status, exc.error_code, exc.message)
 
-        binding, endpoint, channel = endpoint_row
+        values = await settings_service.get_values(db)
         stream = bool(payload.get("stream"))
-        try:
-            response = await proxy.forward_request(
-                method=request.method,
-                request_path=request.url.path,
-                raw_body=raw_body,
-                protocol=protocol,
-                payload=payload,
-                stream=stream,
-                endpoint=endpoint,
-                channel=channel,
-                incoming_headers=dict(request.headers),
-            )
-        except httpx.TimeoutException:
-            latency_ms = int((time.perf_counter() - started) * 1000)
-            await _safe_log(
-                db,
-                request=request,
-                protocol=protocol,
-                status_code=504,
-                latency_ms=latency_ms,
-                model_name=model_name,
-                caller=caller,
-                endpoint_row=endpoint_row,
-                error_code="upstream_timeout",
-                error_message="上游超时且没有可用候选",
-                stream=stream,
-            )
-            return errors.render_error(protocol, 504, "upstream_timeout", "上游超时")
-        except httpx.HTTPError:
-            latency_ms = int((time.perf_counter() - started) * 1000)
-            await _safe_log(
-                db,
-                request=request,
-                protocol=protocol,
-                status_code=503,
-                latency_ms=latency_ms,
-                model_name=model_name,
-                caller=caller,
-                endpoint_row=endpoint_row,
-                error_code="upstream_unavailable",
-                error_message="上游连接失败",
-                stream=stream,
-            )
-            return errors.render_error(
-                protocol, 503, "upstream_unavailable", "同协议候选端点全部不可用，请稍后重试"
-            )
+        outcome = await _execute_attempts(
+            db,
+            request,
+            protocol=protocol,
+            payload=payload,
+            stream=stream,
+            raw_body=raw_body,
+            candidates=candidates,
+            values=values,
+            started=started,
+        )
 
+        decision = {
+            "candidates": [candidate.endpoint.id for candidate in candidates],
+            "attempts": outcome["attempts"],
+            "reason": _decision_reason(candidates),
+        }
         latency_ms = int((time.perf_counter() - started) * 1000)
+        endpoint_row = outcome["final_row"] or (
+            candidates[0].binding,
+            candidates[0].endpoint,
+            candidates[0].channel,
+        )
+
+        if outcome["result"] is not None:
+            response = outcome["result"].to_response()
+            await _safe_log(
+                db,
+                request=request,
+                protocol=protocol,
+                status_code=response.status_code,
+                latency_ms=latency_ms,
+                model_name=model_name,
+                caller=caller,
+                endpoint_row=endpoint_row,
+                upstream_status_code=response.status_code,
+                stream=stream,
+                route_decision=decision,
+                retry_count=outcome["retry_count"],
+                first_token_ms=outcome["result"].first_token_ms,
+            )
+            return response
+
+        if outcome["last_result"] is not None:
+            response = outcome["last_result"].to_response()
+            await _safe_log(
+                db,
+                request=request,
+                protocol=protocol,
+                status_code=response.status_code,
+                latency_ms=latency_ms,
+                model_name=model_name,
+                caller=caller,
+                endpoint_row=endpoint_row,
+                upstream_status_code=response.status_code,
+                stream=stream,
+                route_decision=decision,
+                retry_count=outcome["retry_count"],
+                first_token_ms=outcome["last_result"].first_token_ms,
+            )
+            return response
+
+        if outcome["last_error"] == "timeout":
+            status_code, error_code, message = (
+                504,
+                "upstream_timeout",
+                "上游超时且没有可用候选",
+            )
+        else:
+            status_code, error_code, message = (
+                503,
+                "upstream_unavailable",
+                "同协议候选端点全部不可用，请稍后重试",
+            )
         await _safe_log(
             db,
             request=request,
             protocol=protocol,
-            status_code=response.status_code,
+            status_code=status_code,
             latency_ms=latency_ms,
             model_name=model_name,
             caller=caller,
             endpoint_row=endpoint_row,
-            upstream_status_code=response.status_code,
+            error_code=error_code,
+            error_message=message,
             stream=stream,
-            route_decision={
-                "candidates": [endpoint.id],
-                "attempts": [
-                    {
-                        "endpoint_id": endpoint.id,
-                        "status": response.status_code,
-                        "error": None,
-                        "latency_ms": latency_ms,
-                        "result": "成功" if response.status_code < 400 else "上游错误",
-                    }
-                ],
-                "reason": "唯一候选",
-            },
+            route_decision=decision,
+            retry_count=outcome["retry_count"],
         )
-        return response
+        return errors.render_error(protocol, status_code, error_code, message)
 
 
 @data_plane_app.post("/chat/completions")

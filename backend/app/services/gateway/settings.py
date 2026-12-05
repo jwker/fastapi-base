@@ -289,6 +289,11 @@ async def get_settings(db: AsyncSession) -> list[dict]:
     return groups
 
 
+async def get_values(db: AsyncSession) -> dict[str, Any]:
+    groups = await get_settings(db)
+    return {item["key"]: item["value"] for group in groups for item in group["items"]}
+
+
 def _validate_value(definition: SettingDef, value: Any) -> Any:
     if definition.value_type == "int":
         if isinstance(value, bool) or not isinstance(value, int):
