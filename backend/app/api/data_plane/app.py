@@ -42,7 +42,12 @@ data_plane_app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 def _known_path_protocol(path: str) -> str:
-    if path == "/v1/messages" or path.startswith("/v1/messages/"):
+    if (
+        path == "/v1/messages"
+        or path.startswith("/v1/messages/")
+        or path == "/messages"
+        or path.startswith("/messages/")
+    ):
         return "anthropic"
     return "openai"
 
@@ -184,6 +189,7 @@ async def _execute_attempts(
     candidates,
     values: dict,
     started: float,
+    upstream_path: str,
 ) -> dict:
     retry_count = int(values.get("retry_count", 2))
     max_attempts = 1 + retry_count
@@ -226,7 +232,7 @@ async def _execute_attempts(
             async with asyncio.timeout(budget):
                 result = await proxy.send_request(
                     method=request.method,
-                    request_path=request.url.path,
+                    request_path=upstream_path,
                     raw_body=raw_body,
                     protocol=protocol,
                     payload=payload,
@@ -443,6 +449,9 @@ async def _handle_proxy(
 
         values = await settings_service.get_values(db)
         stream = bool(payload.get("stream"))
+        upstream_path = (
+            request.url.path if request.url.path.startswith("/v1/") else f"/v1{request.url.path}"
+        )
         outcome = await _execute_attempts(
             db,
             request,
@@ -453,6 +462,7 @@ async def _handle_proxy(
             candidates=candidates,
             values=values,
             started=started,
+            upstream_path=upstream_path,
         )
 
         decision = {
@@ -655,8 +665,7 @@ async def list_models(request: Request):
     return {"object": "list", "data": data}
 
 
-@data_plane_app.exception_handler(StarletteHTTPException)
-async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+async def handle_http_exception(request: Request, exc: StarletteHTTPException):
     path = request.url.path
     if exc.status_code == 404:
         protocol = errors.infer_protocol(path, request.headers.get("anthropic-version"))
@@ -698,8 +707,17 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     )
 
 
-@data_plane_app.exception_handler(Exception)
-async def unhandled_exception_handler(request: Request, exc: Exception):
+@data_plane_app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    return await handle_http_exception(request, exc)
+
+
+async def handle_unhandled_exception(request: Request, exc: Exception):
     logger.error("数据面未处理异常：{}", exc)
     protocol = errors.infer_protocol(request.url.path, request.headers.get("anthropic-version"))
     return errors.render_error(protocol, 500, "internal_error", "网关内部错误")
+
+
+@data_plane_app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    return await handle_unhandled_exception(request, exc)

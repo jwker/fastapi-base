@@ -12,8 +12,17 @@ from fastapi.staticfiles import StaticFiles
 from loguru import logger
 from prometheus_fastapi_instrumentator import Instrumentator
 from slowapi.errors import RateLimitExceeded
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.data_plane import data_plane_app
+from app.api.data_plane.app import (
+    anthropic_count_tokens,
+    anthropic_messages,
+    chat_completions,
+    handle_http_exception,
+    handle_unhandled_exception,
+    list_models,
+)
 from app.api.v1 import (
     announcements,
     audit_logs,
@@ -41,6 +50,7 @@ from app.core.response import AppError, app_error_handler, error, success
 from app.middleware.audit import AuditMiddleware
 from app.middleware.log import RequestLogMiddleware
 from app.middleware.request_id import RequestIDMiddleware
+from app.services.gateway import errors as gateway_errors
 from app.services.gateway.aggregation import aggregate_previous_day
 
 
@@ -101,9 +111,23 @@ async def validation_exception_handler(_: Request, exc: RequestValidationError):
     )
 
 
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    """数据面兼容别名沿用数据面错误结构；其他路径保留默认 404/405 响应。"""
+    if gateway_errors.is_alias_path(request.url.path):
+        return await handle_http_exception(request, exc)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=exc.headers,
+    )
+
+
 @app.exception_handler(Exception)
-async def unhandled_exception_handler(_: Request, exc: Exception):
+async def unhandled_exception_handler(request: Request, exc: Exception):
     """兜底 500：只返回错误标识，不向客户端泄露堆栈或异常文本。"""
+    if gateway_errors.is_alias_path(request.url.path):
+        return await handle_unhandled_exception(request, exc)
     logger.error("未处理异常：{}", exc)
     return JSONResponse(status_code=500, content=error(500, "internal_error"))
 
@@ -126,6 +150,17 @@ app.include_router(gateway_keys.router, prefix=settings.API_V1_PREFIX)
 app.include_router(gateway_logs.router, prefix=settings.API_V1_PREFIX)
 app.include_router(gateway_usage.router, prefix=settings.API_V1_PREFIX)
 app.include_router(gateway_settings.router, prefix=settings.API_V1_PREFIX)
+
+# 数据面无 /v1 兼容别名：复用数据面处理函数，保留与 /v1 路径一致的行为
+app.add_api_route("/chat/completions", chat_completions, methods=["POST"], include_in_schema=False)
+app.add_api_route(
+    "/messages/count_tokens",
+    anthropic_count_tokens,
+    methods=["POST"],
+    include_in_schema=False,
+)
+app.add_api_route("/messages", anthropic_messages, methods=["POST"], include_in_schema=False)
+app.add_api_route("/models", list_models, methods=["GET"], include_in_schema=False)
 
 
 # 上传文件静态访问（开发直连 FastAPI；生产由 Nginx 托管 uploads 共享卷，不走 Python）

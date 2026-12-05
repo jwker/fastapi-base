@@ -108,6 +108,15 @@ async def test_audit_skips_data_plane_paths(client):
 
 
 @pytest.mark.asyncio
+async def test_audit_skips_data_plane_alias_paths(client):
+    """数据面无 /v1 兼容别名同样不写入操作审计。"""
+    before = await _operation_log_count()
+    resp = await client.post("/chat/completions", json={"model": "gpt-4o"})
+    assert resp.status_code == 401
+    assert await _operation_log_count() == before
+
+
+@pytest.mark.asyncio
 async def test_audit_keeps_management_writes(client, admin_headers):
     """管理面 /api/v1/* 写请求仍被审计，排除规则不能误伤 /api/v1。"""
     before = await _operation_log_count()

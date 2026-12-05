@@ -3,7 +3,10 @@
 from fastapi.responses import JSONResponse
 
 SUPPORTED_ENTRIES = (
-    "POST /v1/chat/completions、POST /v1/messages、POST /v1/messages/count_tokens、GET /v1/models"
+    "POST /v1/chat/completions、POST /chat/completions、"
+    "POST /v1/messages、POST /messages、"
+    "POST /v1/messages/count_tokens、POST /messages/count_tokens、"
+    "GET /v1/models、GET /models"
 )
 
 _ANTHROPIC_TYPES = {
@@ -19,7 +22,16 @@ _ANTHROPIC_TYPES = {
 }
 
 
+ALIAS_PATHS = {"/chat/completions", "/messages", "/messages/count_tokens", "/models"}
+
+
+def is_alias_path(path: str) -> bool:
+    return path in ALIAS_PATHS or path.startswith("/messages/") or path.startswith("/models/")
+
+
 def infer_protocol(path: str, anthropic_version: str | None = None) -> str:
+    if path == "/messages" or path.startswith("/messages/"):
+        return "anthropic"
     if path.startswith("/v1/messages/"):
         return "anthropic"
     if anthropic_version:

@@ -15,6 +15,7 @@ from app.core.auth import decode_token
 from app.core.database import AsyncSessionLocal
 from app.models.user import User
 from app.services import audit as audit_service
+from app.services.gateway import errors as gateway_errors
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 EXCLUDE_PATHS = {"/docs", "/redoc", "/metrics", "/health", "/openapi.json", "/favicon.ico"}
@@ -67,6 +68,8 @@ class AuditMiddleware:
         # 数据面 /v1 请求只写 LLM 请求日志，不进入操作审计；
         # 管理面前缀是 /api/v1，不会命中该判断
         if path == DATA_PLANE_PREFIX or path.startswith(DATA_PLANE_PREFIX + "/"):
+            return False
+        if gateway_errors.is_alias_path(path):
             return False
         return path not in EXCLUDE_PATHS
 

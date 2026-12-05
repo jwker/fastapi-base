@@ -466,3 +466,75 @@ async def test_rpm_limit_returns_429_with_retry_after(client, admin_user, db):
     assert second.status_code == 429
     assert second.json()["error"]["code"] == "rate_limit_exceeded"
     assert int(second.headers["Retry-After"]) >= 1
+
+
+# ---------- 无 /v1 兼容别名 ----------
+
+
+@pytest.mark.asyncio
+async def test_openai_alias_paths(client, admin_user, db, upstream_mock):
+    setup = await _setup(db, admin_user, model_name="alias-openai")
+    upstream_mock.set_response(httpx.Response(200, json={"id": "alias-ok"}))
+
+    resp = await _post_json(
+        client,
+        "/chat/completions",
+        _openai_body("alias-openai"),
+        _auth(setup["plaintext"]),
+    )
+    assert resp.status_code == 200
+    assert resp.json()["id"] == "alias-ok"
+
+    models = await client.get("/models", headers=_auth(setup["plaintext"]))
+    assert models.status_code == 200
+    assert [item["id"] for item in models.json()["data"]] == ["alias-openai"]
+
+    async with AsyncSessionLocal() as session:
+        log = (await session.execute(select(GatewayRequestLog))).scalars().one()
+    assert log.request_path == "/chat/completions"
+
+
+@pytest.mark.asyncio
+async def test_anthropic_alias_paths(client, admin_user, db, upstream_mock):
+    setup = await _setup(db, admin_user, protocol="anthropic", model_name="alias-claude")
+    upstream_mock.set_response(httpx.Response(200, json={"id": "msg_alias"}))
+    headers = {**_auth(setup["plaintext"]), "anthropic-version": "2023-06-01"}
+
+    message = await _post_json(client, "/messages", _anthropic_body("alias-claude"), headers)
+    assert message.status_code == 200
+    assert message.json()["id"] == "msg_alias"
+
+    upstream_mock.set_response(httpx.Response(200, json={"input_tokens": 7}))
+    count = await _post_json(
+        client,
+        "/messages/count_tokens",
+        {"model": "alias-claude", "messages": [{"role": "user", "content": "hi"}]},
+        headers,
+    )
+    assert count.status_code == 200
+    assert count.json() == {"input_tokens": 7}
+
+    async with AsyncSessionLocal() as session:
+        logs = (await session.execute(select(GatewayRequestLog))).scalars().all()
+    paths = {log.request_path for log in logs}
+    assert paths == {"/messages", "/messages/count_tokens"}
+
+
+@pytest.mark.asyncio
+async def test_alias_method_and_path_errors(client):
+    chat = await client.get("/chat/completions")
+    assert chat.status_code == 405
+    assert chat.headers["Allow"] == "POST"
+    assert chat.json()["error"]["code"] == "method_not_allowed"
+
+    messages = await client.get("/messages")
+    assert messages.status_code == 405
+    assert messages.json()["error"]["type"] == "invalid_request_error"
+
+    unknown_anthropic = await client.post("/messages/unknown", json={})
+    assert unknown_anthropic.status_code == 404
+    assert unknown_anthropic.json()["error"]["type"] == "not_found_error"
+
+    unknown_openai = await client.post("/models/unknown", json={})
+    assert unknown_openai.status_code == 404
+    assert unknown_openai.json()["error"]["code"] == "path_not_found"
