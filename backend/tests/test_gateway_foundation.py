@@ -102,7 +102,7 @@ async def _operation_log_count() -> int:
 async def test_audit_skips_data_plane_paths(client):
     """数据面 /v1/* 写请求不写入操作审计。"""
     before = await _operation_log_count()
-    resp = await client.post("/v1/chat/completions", json={"model": "gpt-4o"})
+    resp = await client.post("/v1/audit-probe", json={"model": "gpt-4o"})
     assert resp.status_code == 404
     assert await _operation_log_count() == before
 

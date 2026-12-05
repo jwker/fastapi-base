@@ -13,6 +13,7 @@ from loguru import logger
 from prometheus_fastapi_instrumentator import Instrumentator
 from slowapi.errors import RateLimitExceeded
 
+from app.api.data_plane import data_plane_app
 from app.api.v1 import (
     announcements,
     audit_logs,
@@ -127,6 +128,9 @@ app.include_router(gateway_settings.router, prefix=settings.API_V1_PREFIX)
 # 上传文件静态访问（开发直连 FastAPI；生产由 Nginx 托管 uploads 共享卷，不走 Python）
 Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+
+# LLM 数据面挂在根路径 /v1，与管理面 /api/v1 完全分开
+app.mount("/v1", data_plane_app)
 
 
 @app.get("/health", tags=["系统"])

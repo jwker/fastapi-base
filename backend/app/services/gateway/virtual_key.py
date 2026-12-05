@@ -44,6 +44,7 @@ class AuthenticatedCaller:
     key_last4: str
     protocol_scope: tuple[str, ...]
     model_scope: tuple[str, ...]
+    rpm_limit: int | None
 
 
 class VirtualKeyAuthError(Exception):
@@ -178,6 +179,7 @@ async def authenticate_virtual_key(
         key_last4=key.key_last4,
         protocol_scope=tuple(str(item) for item in (key.protocol_scope or [])),
         model_scope=tuple(str(item) for item in (key.model_scope or [])),
+        rpm_limit=key.rpm_limit,
     )
 
 
