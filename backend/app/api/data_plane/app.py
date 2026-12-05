@@ -1,6 +1,7 @@
 """数据面 FastAPI 子应用：/v1 入口、协议识别、鉴权和最小透传。"""
 
 import asyncio
+import json
 import time
 from datetime import UTC
 from decimal import Decimal
@@ -67,6 +68,29 @@ async def _safe_log(db, **kwargs) -> None:
         await request_log.write_request_log(db, **kwargs)
     except Exception:
         logger.exception("数据面请求日志写入失败")
+
+
+def _upstream_error_fields(protocol: str, result) -> tuple[str | None, str | None]:
+    """从上游错误体提取错误码和摘要，写入请求日志。"""
+    if result.status_code < 400:
+        return None, None
+    if not result.content:
+        return "upstream_status", None
+    try:
+        payload = json.loads(result.content)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        text = result.content.decode("utf-8", errors="replace")
+        return "upstream_status", text[:500]
+    if not isinstance(payload, dict):
+        return "upstream_status", None
+    error = payload.get("error")
+    if not isinstance(error, dict):
+        return "upstream_status", None
+    code = error.get("code")
+    if not code and protocol == "anthropic":
+        code = error.get("type")
+    message = error.get("message")
+    return str(code)[:50] if code else "upstream_status", (str(message)[:500] if message else None)
 
 
 def _usage_from_result(protocol: str, result, request_path: str) -> TokenUsage:
@@ -477,6 +501,9 @@ async def _handle_proxy(
         )
 
         async def finalize(result, *, error_code=None, error_message=None) -> None:
+            upstream_code, upstream_message = _upstream_error_fields(protocol, result)
+            effective_code = error_code or upstream_code
+            effective_message = error_message or upstream_message
             if stream and result.body_iterator is not None:
                 accumulator = metering.SSEUsageAccumulator(protocol)
                 original_iterator = result.body_iterator
@@ -505,8 +532,8 @@ async def _handle_proxy(
                             price_missing=price_missing,
                             first_token_ms=result.first_token_ms,
                             upstream_status=result.status_code,
-                            error_code=error_code,
-                            error_message=error_message,
+                            error_code=effective_code,
+                            error_message=effective_message,
                         )
 
                 result.body_iterator = metered_iterator()
@@ -530,8 +557,8 @@ async def _handle_proxy(
                 price_missing=price_missing,
                 first_token_ms=result.first_token_ms,
                 upstream_status=result.status_code,
-                error_code=error_code,
-                error_message=error_message,
+                error_code=effective_code,
+                error_message=effective_message,
             )
 
         if outcome["result"] is not None:

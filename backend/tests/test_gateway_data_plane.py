@@ -404,6 +404,11 @@ async def test_upstream_error_is_passed_through(client, admin_user, db, upstream
     assert resp.json() == upstream_body
     assert resp.headers["X-Request-ID"]
 
+    async with AsyncSessionLocal() as session:
+        log = (await session.execute(select(GatewayRequestLog))).scalars().one()
+    assert log.error_code == "upstream_status"
+    assert log.error_message == "upstream exploded"
+
 
 # ---------- /v1/models ----------
 
