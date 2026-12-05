@@ -5,6 +5,16 @@ from app.models.associations import role_menus, role_permissions, user_roles
 from app.models.config import SysConfig
 from app.models.dict import DictItem, DictType
 from app.models.file import File
+from app.models.gateway import (
+    GatewayChannel,
+    GatewayChannelEndpoint,
+    GatewayModel,
+    GatewayModelBinding,
+    GatewayRequestLog,
+    GatewaySetting,
+    GatewayUsageDaily,
+    GatewayVirtualKey,
+)
 from app.models.menu import Menu
 from app.models.operation_log import OperationLog
 from app.models.permission import Permission
@@ -22,6 +32,14 @@ __all__ = [
     "DictItem",
     "SysConfig",
     "Announcement",
+    "GatewayChannel",
+    "GatewayChannelEndpoint",
+    "GatewayModel",
+    "GatewayModelBinding",
+    "GatewayVirtualKey",
+    "GatewayRequestLog",
+    "GatewayUsageDaily",
+    "GatewaySetting",
     "user_roles",
     "role_permissions",
     "role_menus",
