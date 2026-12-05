@@ -245,3 +245,70 @@ class ModelListItem(ModelOut):
 
 class ModelDetail(ModelOut):
     bindings: list[BindingOut]
+
+
+EffectiveKeyStatus = Literal["enabled", "disabled", "expired", "revoked"]
+
+
+def _normalize_model_scope(values: list[str]) -> list[str]:
+    cleaned = [value.strip() for value in values if value and value.strip()]
+    if not cleaned:
+        raise ValueError("模型范围不能为空")
+    return cleaned
+
+
+class VirtualKeyCreate(GatewaySchema):
+    name: str = Field(min_length=1, max_length=100, description="密钥名称")
+    owner_user_id: int
+    protocol_scope: list[Protocol] = Field(min_length=1)
+    model_scope: list[str] = Field(default_factory=lambda: ["*"])
+    expires_at: datetime | None = None
+    rpm_limit: int | None = Field(default=60, ge=0, description="0 或空表示不限制")
+    status: int = Field(default=1, ge=0, le=1)
+
+    @field_validator("model_scope")
+    @classmethod
+    def validate_model_scope(cls, value: list[str]) -> list[str]:
+        return _normalize_model_scope(value)
+
+
+class VirtualKeyUpdate(GatewaySchema):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    protocol_scope: list[Protocol] | None = Field(default=None, min_length=1)
+    model_scope: list[str] | None = None
+    expires_at: datetime | None = None
+    rpm_limit: int | None = Field(default=None, ge=0)
+    status: int | None = Field(default=None, ge=0, le=1)
+
+    @field_validator("model_scope")
+    @classmethod
+    def validate_model_scope(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        return _normalize_model_scope(value)
+
+
+class VirtualKeyOut(GatewaySchema):
+    id: int
+    name: str
+    key_prefix: str
+    key_last4: str
+    owner_user_id: int
+    owner_username: str
+    owner_nickname: str
+    owner_enabled: bool
+    protocol_scope: list[Protocol]
+    model_scope: list[str]
+    rpm_limit: int | None
+    status: int
+    effective_status: EffectiveKeyStatus
+    expires_at: datetime | None
+    last_used_at: datetime | None
+    created_by: int | None
+    created_at: datetime
+    updated_at: datetime
+    revoked_at: datetime | None
+
+
+class VirtualKeyCreateResult(VirtualKeyOut):
+    full_key: str
