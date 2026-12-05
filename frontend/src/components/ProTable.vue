@@ -54,6 +54,10 @@ const props = withDefaults(
     pageSize?: number
     /** 额外查询参数（筛选条件），函数形式：每次请求时现算，保证筛选变化即时生效 */
     extraParams?: () => Record<string, unknown>
+    /** 是否渲染展开列；展开内容通过 slot 提供 */
+    expandable?: boolean
+    /** 展开列插槽名，默认 expand */
+    expandSlot?: string
   }>(),
   {
     searchPlaceholder: '请输入关键字',
@@ -64,10 +68,15 @@ const props = withDefaults(
     createPermission: '',
     pageSize: 10,
     extraParams: () => ({}),
+    expandable: false,
+    expandSlot: 'expand',
   },
 )
 
-const emit = defineEmits<{ (e: 'refresh'): void }>()
+const emit = defineEmits<{
+  (e: 'refresh'): void
+  (e: 'row-click', row: Record<string, any>): void
+}>()
 
 const loading = ref(false)
 const list = ref<any[]>([])
@@ -122,6 +131,10 @@ async function runAction(row: Record<string, any>, action: ActionConfig) {
 function handlePageChange(p: number) {
   page.value = p
   loadData()
+}
+
+function handleRowClick(row: Record<string, any>) {
+  emit('row-click', row)
 }
 
 function handleSizeChange(size: number) {
@@ -191,7 +204,17 @@ defineExpose({ loadData, refresh: loadData })
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="list" :row-key="rowKey">
+    <el-table
+      v-loading="loading"
+      :data="list"
+      :row-key="rowKey"
+      @row-click="handleRowClick"
+    >
+      <el-table-column v-if="expandable" type="expand" width="40">
+        <template #default="{ row }">
+          <slot :name="expandSlot" :row="row" />
+        </template>
+      </el-table-column>
       <el-table-column
         v-for="col in columns"
         :key="col.prop"

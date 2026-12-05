@@ -12,7 +12,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { nextTick } from 'vue'
+import { h, nextTick } from 'vue'
 import ElementPlus, { ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import ProTable, { type ActionConfig, type ColumnConfig } from '@/components/ProTable.vue'
@@ -66,6 +66,7 @@ function mountProTable(
   props: Record<string, any> = {},
   permissions: string[] = [],
   isSuperuser = false,
+  slots: Record<string, any> = {},
 ) {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -82,6 +83,7 @@ function mountProTable(
   } as any
   const wrapper = mount(ProTable as any, {
     props: props as any,
+    slots,
     global: {
       plugins: [pinia, ElementPlus],
       components: { Search, Plus },
@@ -192,5 +194,35 @@ describe('ProTable', () => {
     const { wrapper } = mountProTable({ columns, fetchApi })
     await flushPromises()
     expect(wrapper.find('.el-pagination').exists()).toBe(true)
+  })
+
+  it('点击行触发 row-click 事件', async () => {
+    const fetchApi = vi.fn().mockResolvedValue({ data: rows })
+    const { wrapper } = mountProTable({ columns, fetchApi })
+    await flushPromises()
+    await nextTick()
+
+    await wrapper.find('.el-table__row').trigger('click')
+    const emitted = wrapper.emitted('row-click')
+    expect(emitted).toBeTruthy()
+    expect(emitted![0][0]).toMatchObject({ id: 1, username: 'alice' })
+  })
+
+  it('expandable 渲染展开列并展示插槽内容', async () => {
+    const fetchApi = vi.fn().mockResolvedValue({ data: rows })
+    const { wrapper } = mountProTable({ columns, fetchApi, expandable: true }, [], false, {
+      expand: ({ row }: { row: Record<string, any> }) =>
+        h('div', { class: 'expand-content' }, `详情-${row.id}`),
+    })
+    await flushPromises()
+    await nextTick()
+
+    const expandIcon = wrapper.find('.el-table__expand-icon')
+    expect(expandIcon.exists()).toBe(true)
+    await expandIcon.trigger('click')
+    await flushPromises()
+    await nextTick()
+
+    expect(wrapper.text()).toContain('详情-1')
   })
 })

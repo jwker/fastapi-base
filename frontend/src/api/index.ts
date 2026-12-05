@@ -9,6 +9,33 @@ import type {
   DictOption,
   DictTypeRecord,
   FileRecord,
+  GatewayBindingPayload,
+  GatewayBindingRecord,
+  GatewayChannelDetail,
+  GatewayChannelListItem,
+  GatewayChannelPayload,
+  GatewayChannelQuery,
+  GatewayChannelRecord,
+  GatewayEndpointPayload,
+  GatewayEndpointRecord,
+  GatewayKeyQuery,
+  GatewayLogQuery,
+  GatewayModelBase,
+  GatewayModelDetail,
+  GatewayModelPayload,
+  GatewayModelQuery,
+  GatewayModelRecord,
+  GatewayRequestLogRecord,
+  GatewaySettingGroup,
+  GatewayUsageByChannel,
+  GatewayUsageByKey,
+  GatewayUsageByModel,
+  GatewayUsageByUser,
+  GatewayUsageQuery,
+  GatewayUsageSummary,
+  GatewayVirtualKeyCreateResult,
+  GatewayVirtualKeyPayload,
+  GatewayVirtualKeyRecord,
   LoginResult,
   MenuItem,
   PageResult,
@@ -204,4 +231,99 @@ export const announcementApi = {
   /** 用户端详情（仅登录） */
   publicDetail: (id: number) =>
     request.get<ApiResponse<AnnouncementRecord>>(`/announcements/public/${id}`),
+}
+
+// ---------- LLM 网关：渠道与端点 ----------
+export const channelApi = {
+  list: (params: GatewayChannelQuery) =>
+    request.get<ApiResponse<PageResult<GatewayChannelListItem>>>('/gateway/channels', { params }),
+  detail: (id: number) =>
+    request.get<ApiResponse<GatewayChannelDetail>>(`/gateway/channels/${id}`),
+  create: (data: GatewayChannelPayload) =>
+    request.post<ApiResponse<GatewayChannelRecord>>('/gateway/channels', data),
+  update: (id: number, data: Partial<GatewayChannelPayload>) =>
+    request.put<ApiResponse<GatewayChannelRecord>>(`/gateway/channels/${id}`, data),
+  remove: (id: number) => request.delete<ApiResponse<null>>(`/gateway/channels/${id}`),
+  endpoints: (channelId: number) =>
+    request.get<ApiResponse<GatewayEndpointRecord[]>>(`/gateway/channels/${channelId}/endpoints`),
+  createEndpoint: (channelId: number, data: GatewayEndpointPayload) =>
+    request.post<ApiResponse<GatewayEndpointRecord>>(
+      `/gateway/channels/${channelId}/endpoints`,
+      data,
+    ),
+  updateEndpoint: (endpointId: number, data: Partial<GatewayEndpointPayload>) =>
+    request.put<ApiResponse<GatewayEndpointRecord>>(`/gateway/endpoints/${endpointId}`, data),
+  removeEndpoint: (endpointId: number) =>
+    request.delete<ApiResponse<null>>(`/gateway/endpoints/${endpointId}`),
+}
+
+// ---------- LLM 网关：模型与绑定 ----------
+export const modelApi = {
+  list: (params: GatewayModelQuery) =>
+    request.get<ApiResponse<PageResult<GatewayModelRecord>>>('/gateway/models', { params }),
+  detail: (id: number) =>
+    request.get<ApiResponse<GatewayModelDetail>>(`/gateway/models/${id}`),
+  create: (data: GatewayModelPayload) =>
+    request.post<ApiResponse<GatewayModelBase>>('/gateway/models', data),
+  update: (id: number, data: Partial<GatewayModelPayload>) =>
+    request.put<ApiResponse<GatewayModelBase>>(`/gateway/models/${id}`, data),
+  remove: (id: number) => request.delete<ApiResponse<null>>(`/gateway/models/${id}`),
+  bindings: (modelId: number) =>
+    request.get<ApiResponse<GatewayBindingRecord[]>>(`/gateway/models/${modelId}/bindings`),
+  createBinding: (modelId: number, data: GatewayBindingPayload) =>
+    request.post<ApiResponse<GatewayBindingRecord>>(
+      `/gateway/models/${modelId}/bindings`,
+      data,
+    ),
+  updateBinding: (bindingId: number, data: Partial<GatewayBindingPayload>) =>
+    request.put<ApiResponse<GatewayBindingRecord>>(`/gateway/bindings/${bindingId}`, data),
+  removeBinding: (bindingId: number) =>
+    request.delete<ApiResponse<null>>(`/gateway/bindings/${bindingId}`),
+}
+
+// ---------- LLM 网关：虚拟密钥 ----------
+export const keyApi = {
+  list: (params: GatewayKeyQuery) =>
+    request.get<ApiResponse<PageResult<GatewayVirtualKeyRecord>>>('/gateway/keys', { params }),
+  detail: (id: number) =>
+    request.get<ApiResponse<GatewayVirtualKeyRecord>>(`/gateway/keys/${id}`),
+  create: (data: GatewayVirtualKeyPayload) =>
+    request.post<ApiResponse<GatewayVirtualKeyCreateResult>>('/gateway/keys', data),
+  update: (id: number, data: Partial<GatewayVirtualKeyPayload>) =>
+    request.put<ApiResponse<GatewayVirtualKeyRecord>>(`/gateway/keys/${id}`, data),
+  revoke: (id: number) =>
+    request.post<ApiResponse<GatewayVirtualKeyRecord>>(`/gateway/keys/${id}/revoke`),
+}
+
+// ---------- LLM 网关：请求日志 ----------
+export const logApi = {
+  list: (params: GatewayLogQuery) =>
+    request.get<ApiResponse<PageResult<GatewayRequestLogRecord>>>('/gateway/logs', { params }),
+  detail: (requestId: string) =>
+    request.get<ApiResponse<GatewayRequestLogRecord>>(`/gateway/logs/${requestId}`),
+}
+
+// ---------- LLM 网关：用量与成本 ----------
+export const usageApi = {
+  summary: (params: GatewayUsageQuery) =>
+    request.get<ApiResponse<GatewayUsageSummary>>('/gateway/usage/summary', { params }),
+  byUser: (params: GatewayUsageQuery) =>
+    request.get<ApiResponse<GatewayUsageByUser[]>>('/gateway/usage/by-user', { params }),
+  byModel: (params: GatewayUsageQuery) =>
+    request.get<ApiResponse<GatewayUsageByModel[]>>('/gateway/usage/by-model', { params }),
+  byChannel: (params: GatewayUsageQuery) =>
+    request.get<ApiResponse<GatewayUsageByChannel[]>>('/gateway/usage/by-channel', { params }),
+  byKey: (params: GatewayUsageQuery) =>
+    request.get<ApiResponse<GatewayUsageByKey[]>>('/gateway/usage/by-key', { params }),
+}
+
+// ---------- LLM 网关：设置 ----------
+export interface GatewaySettingsResult {
+  groups: GatewaySettingGroup[]
+}
+
+export const settingsApi = {
+  get: () => request.get<ApiResponse<GatewaySettingsResult>>('/gateway/settings'),
+  update: (values: Record<string, unknown>) =>
+    request.put<ApiResponse<GatewaySettingsResult>>('/gateway/settings', { values }),
 }
