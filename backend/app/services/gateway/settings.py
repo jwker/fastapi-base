@@ -337,11 +337,13 @@ async def update_settings(db: AsyncSession, values: dict[str, Any]) -> list[dict
     if unknown:
         raise AppError(400, f"未知设置项: {', '.join(sorted(unknown))}")
 
+    updated: list[str] = []
     for key, value in values.items():
         definition = _DEFS_BY_KEY[key]
         if definition.readonly:
             continue
         validated = _validate_value(definition, value)
+        updated.append(key)
         row = await db.get(GatewaySetting, key)
         encoded = _encode_value(definition, validated)
         if row is None:
@@ -362,4 +364,6 @@ async def update_settings(db: AsyncSession, values: dict[str, Any]) -> list[dict
 
     await db.commit()
     invalidate_cache()
+    if updated:
+        logger.info("网关设置已更新：{}", sorted(updated))
     return await get_settings(db)

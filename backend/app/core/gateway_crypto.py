@@ -13,6 +13,7 @@ import os
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from loguru import logger
 
 from app.core.config import settings
 
@@ -60,6 +61,7 @@ def decrypt_secret(token: str) -> str:
         plaintext = AESGCM(_derive_key()).decrypt(nonce, ciphertext + tag, None)
         return plaintext.decode("utf-8")
     except (InvalidTag, KeyError, TypeError, ValueError, binascii.Error, UnicodeDecodeError) as exc:
+        logger.warning("凭证解密失败，可能是密文被篡改或加密密钥变更")
         raise GatewayCryptoError("凭证解密失败") from exc
 
 

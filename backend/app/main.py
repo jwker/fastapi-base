@@ -41,15 +41,18 @@ from app.core.response import AppError, app_error_handler, error, success
 from app.middleware.audit import AuditMiddleware
 from app.middleware.log import RequestLogMiddleware
 from app.middleware.request_id import RequestIDMiddleware
+from app.services.gateway.aggregation import aggregate_previous_day
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logging()
+    logger.info("应用启动：{}", settings.APP_NAME)
     if settings.SENTRY_DSN:
         import sentry_sdk
 
         sentry_sdk.init(dsn=settings.SENTRY_DSN, environment=settings.APP_ENV)
+    gateway_background.register_aggregation_handler(aggregate_previous_day)
     await gateway_background.start()
     try:
         yield
