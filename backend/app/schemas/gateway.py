@@ -1,0 +1,139 @@
+"""LLM 网关管理接口 schema：渠道与协议端点。"""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+Protocol = Literal["openai", "anthropic"]
+AuthType = Literal["bearer", "x-api-key", "api-key", "custom"]
+Capability = Literal[
+    "stream",
+    "tools",
+    "thinking",
+    "prompt_cache",
+    "structured_output",
+    "multimodal",
+]
+
+
+class GatewaySchema(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+
+class ChannelCreate(GatewaySchema):
+    name: str = Field(min_length=1, max_length=100, description="渠道名称")
+    provider: str = Field(min_length=1, max_length=50, description="供应商")
+    region: str | None = Field(default=None, max_length=50)
+    proxy_url: str | None = Field(default=None, max_length=500)
+    credential: str = Field(min_length=1, description="渠道默认凭证，保存后只返回掩码")
+    default_weight: int = Field(default=100, ge=1)
+    default_priority: int = Field(default=100, ge=1)
+    account_rpm_limit: int | None = Field(default=None, ge=0)
+    account_tpm_limit: int | None = Field(default=None, ge=0)
+    account_concurrency_limit: int | None = Field(default=None, ge=0)
+    timeout_seconds: int | None = Field(default=None, ge=1)
+    status: int = Field(default=1, ge=0, le=1)
+    remark: str | None = Field(default=None, max_length=255)
+
+
+class ChannelUpdate(GatewaySchema):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    provider: str | None = Field(default=None, min_length=1, max_length=50)
+    region: str | None = Field(default=None, max_length=50)
+    proxy_url: str | None = Field(default=None, max_length=500)
+    credential: str | None = Field(default=None, description="留空表示不修改")
+    default_weight: int | None = Field(default=None, ge=1)
+    default_priority: int | None = Field(default=None, ge=1)
+    account_rpm_limit: int | None = Field(default=None, ge=0)
+    account_tpm_limit: int | None = Field(default=None, ge=0)
+    account_concurrency_limit: int | None = Field(default=None, ge=0)
+    timeout_seconds: int | None = Field(default=None, ge=1)
+    status: int | None = Field(default=None, ge=0, le=1)
+    remark: str | None = Field(default=None, max_length=255)
+
+
+class ChannelOut(GatewaySchema):
+    id: int
+    name: str
+    provider: str
+    region: str | None
+    proxy_url: str | None
+    credential_hint: str | None
+    default_weight: int
+    default_priority: int
+    account_rpm_limit: int | None
+    account_tpm_limit: int | None
+    account_concurrency_limit: int | None
+    timeout_seconds: int | None
+    status: int
+    remark: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class EndpointCreate(GatewaySchema):
+    protocol: Protocol
+    base_url: str = Field(min_length=1, max_length=500)
+    auth_type: AuthType
+    extra_headers: dict[str, str] | None = None
+    credential: str | None = Field(default=None, description="为空时使用渠道凭证")
+    capabilities: list[Capability] = Field(default_factory=list)
+    enabled: bool = True
+    timeout_seconds: int | None = Field(default=None, ge=1)
+
+    @field_validator("base_url")
+    @classmethod
+    def validate_base_url(cls, value: str) -> str:
+        if not value.lower().startswith(("http://", "https://")):
+            raise ValueError("Base URL 必须以 http:// 或 https:// 开头")
+        return value
+
+
+class EndpointUpdate(GatewaySchema):
+    protocol: Protocol | None = None
+    base_url: str | None = Field(default=None, min_length=1, max_length=500)
+    auth_type: AuthType | None = None
+    extra_headers: dict[str, str] | None = Field(default=None, description="空对象表示清空")
+    credential: str | None = Field(default=None, description="留空表示不修改")
+    capabilities: list[Capability] | None = None
+    enabled: bool | None = None
+    timeout_seconds: int | None = Field(default=None, ge=1)
+
+    @field_validator("base_url")
+    @classmethod
+    def validate_base_url(cls, value: str | None) -> str | None:
+        if value is not None and not value.lower().startswith(("http://", "https://")):
+            raise ValueError("Base URL 必须以 http:// 或 https:// 开头")
+        return value
+
+
+class EndpointOut(GatewaySchema):
+    id: int
+    channel_id: int
+    protocol: Protocol
+    base_url: str
+    path_template: str | None
+    auth_type: AuthType
+    credential_hint: str | None
+    has_credential: bool
+    extra_headers: dict[str, str] | None
+    has_extra_headers: bool
+    capabilities: list[Capability]
+    health_status: str
+    enabled: bool
+    timeout_seconds: int | None
+    last_checked_at: datetime | None
+    last_error_at: datetime | None
+    last_error_message: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ChannelListItem(ChannelOut):
+    endpoint_count: int
+    protocols: list[Protocol]
+
+
+class ChannelDetail(ChannelOut):
+    endpoints: list[EndpointOut]

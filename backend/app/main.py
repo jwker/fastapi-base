@@ -20,6 +20,7 @@ from app.api.v1 import (
     configs,
     dicts,
     files,
+    gateway_channels,
     menus,
     permissions,
     roles,
@@ -110,6 +111,7 @@ app.include_router(files.router, prefix=settings.API_V1_PREFIX)
 app.include_router(dicts.router, prefix=settings.API_V1_PREFIX)
 app.include_router(configs.router, prefix=settings.API_V1_PREFIX)
 app.include_router(announcements.router, prefix=settings.API_V1_PREFIX)
+app.include_router(gateway_channels.router, prefix=settings.API_V1_PREFIX)
 
 
 # 上传文件静态访问（开发直连 FastAPI；生产由 Nginx 托管 uploads 共享卷，不走 Python）
