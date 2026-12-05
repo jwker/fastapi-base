@@ -15,16 +15,16 @@
         │ make check             │ pnpm e2e               │ 提交前门禁
 ┌───────┴────────┐      ┌────────┴────────┐      ┌────────┴────────┐
 │ 后端 pytest    │      │ 前端 Vitest     │      │ 前端 Playwright │
-│ 79 例 / 8 文件 │      │ 97 例 / 18 文件 │      │ 6 例 / 3 文件   │
+│ 372 例 / 27 文件 │     │ 138 例 / 30 文件 │     │ 13 例 / 4 文件  │
 │ 单元+接口      │      │ 组件/Store/工具 │      │ 真浏览器主链路  │
 └────────────────┘      └─────────────────┘      └─────────────────┘
 ```
 
 | 层 | 框架 | 数量 | 运行耗时（约） | 覆盖重点 |
 |---|---|---|---|---|
-| 后端测试 | pytest + pytest-asyncio | 79 例 | 10-20s | 认证/权限/CRUD/日志/上传/导出 |
-| 前端测试 | Vitest + jsdom | 97 例 | 10s | 组件/Store/路由/工具/页面 |
-| 端到端测试 | Playwright (chromium) | 6 例 | 6-10s | 登录/菜单/权限/登出主链路 |
+| 后端测试 | pytest + pytest-asyncio | 372 例 | 2-3min | 认证/权限/CRUD/日志/上传/导出/网关全链路 |
+| 前端测试 | Vitest + jsdom | 138 例 | 10s | 组件/Store/路由/工具/页面/网关页面 |
+| 端到端测试 | Playwright (chromium) | 13 例 | 10-15s | 登录/菜单/权限/登出/网关页面 |
 
 **三者分工**：后端测接口与业务规则；前端测组件与状态逻辑；E2E 测"真实浏览器 + 真实后端"的整条主链路（单测覆盖不到的时序、路由守卫联动、权限指令）。
 
@@ -45,7 +45,7 @@
 
 ---
 
-## 3. 后端测试（pytest · 79 例）
+## 3. 后端测试（pytest · 372 例）
 
 ### 3.1 运行方式
 
@@ -76,7 +76,8 @@ PYTHONPATH=. uv run pytest tests/test_auth.py -k "login"   # 过滤单个
 | `test_dict.py` | 8 | 字典类型/字典项 CRUD、code 唯一性、级联删除 |
 | `test_files.py` | 8 | 文件元数据记录、来源/备注、列表分页搜索、删除（记录+磁盘） |
 | `test_upload.py` | 6 | 上传成功落盘、空文件、非法扩展名、未登录 401 |
-| **合计** | **79** | — |
+| 网关相关（17 文件 260 例） | 260 | 鉴权、路由、计量、管理 API、数据面、种子 |
+| **合计** | **372** | — |
 
 ### 3.4 关键约定
 
@@ -86,7 +87,7 @@ PYTHONPATH=. uv run pytest tests/test_auth.py -k "login"   # 过滤单个
 
 ---
 
-## 4. 前端测试（Vitest · 18 文件 97 例）
+## 4. 前端测试（Vitest · 30 文件 138 例）
 
 ### 4.1 运行方式
 
@@ -126,11 +127,12 @@ pnpm exec vitest src/utils/__tests__/request.spec.ts   # 单文件
 | composables | `useDict.spec.ts` | 4 | 字典加载、模块级缓存 |
 | directives | `permission.spec.ts` | 3 | v-permission 有权限保留/无权限移除 |
 | router | `dynamic.spec.ts` | 2 | 菜单 → 路由树生成（顶级/分组） |
-| **合计** | **18** | **97** | — |
+| 网关相关（9 文件 30 例） | 9 | 30 | API、常量、六个页面、ProTable 扩展 |
+| **合计** | **30** | **138** | — |
 
 ---
 
-## 5. 端到端测试（Playwright · 6 例）
+## 5. 端到端测试（Playwright · 13 例）
 
 E2E 覆盖单测测不到的**真实浏览器 + 真实后端**主链路：登录 → 动态路由/菜单 → 按钮权限 → 登出。
 
@@ -142,6 +144,7 @@ E2E 覆盖单测测不到的**真实浏览器 + 真实后端**主链路：登录
 # 终端 1：后端
 cd backend && PYTHONPATH=. uv run uvicorn app.main:app --reload --port 8000
 # 首次需先建表 + 种子：make migrate && make init-db
+# 网关页面用例还需要演示数据：make seed-demo
 
 # 终端 2：前端
 cd frontend && pnpm dev          # http://localhost:5173
@@ -150,7 +153,7 @@ cd frontend && pnpm dev          # http://localhost:5173
 cd frontend && pnpm e2e          # 或 make e2e
 ```
 
-预期输出：`6 passed`。Playwright 使用独立的 chromium 实例，不影响你正在使用的浏览器。
+预期输出：`13 passed`。Playwright 使用独立的 chromium 实例，不影响你正在使用的浏览器。
 
 ### 5.2 CI 运行方式
 
@@ -158,7 +161,7 @@ CI 中 `E2E (Playwright)` job 的完整链路：
 
 ```
 services 容器（postgres:15 + redis:7）
-  → alembic 迁移 + init_db 种子
+  → alembic 迁移 + init_db 种子 + seed_gateway_demo 演示数据
   → 裸跑 uvicorn（127.0.0.1:8000）
   → 前端 pnpm build（显式注入 VITE_API_BASE_URL=/api/v1）
   → vite preview（4173，走 /api 代理到 8000）
@@ -175,6 +178,11 @@ services 容器（postgres:15 + redis:7）
 | `menu.spec.ts` | 菜单完整加载 | 一级菜单可见、展开"系统管理"后子菜单可见 |
 | `menu.spec.ts` | 进入用户管理 | 点击菜单 → /users → 表格与表头渲染 |
 | `permission.spec.ts` | admin 按钮权限 | "新增用户"按钮可见可点、弹窗打开/关闭 |
+| `gateway.spec.ts` | 网关菜单 | 网关管理、运营监控及六个子菜单可见 |
+| `gateway.spec.ts` | 六个页面渲染 | 渠道、模型、密钥、设置、用量、日志页面标题可见 |
+| `gateway.spec.ts` | 渠道端点展开 | 行展开后显示协议端点和演示 Base URL |
+| `gateway.spec.ts` | 模型详情 | 打开详情抽屉并显示演示绑定 |
+| `gateway.spec.ts` | 虚拟密钥与请求日志 | 演示密钥可见，日志详情显示路由决策和尝试明细 |
 
 ### 5.4 前置与注意事项
 
@@ -190,9 +198,9 @@ services 容器（postgres:15 + redis:7）
 
 | Job | 命令链 | 通过条件 |
 |---|---|---|
-| `Backend (lint + test)` | `uv sync` → `ruff check` → `ruff format --check` → `pytest` | 79 例全过 + 无 lint/格式错误 |
-| `Frontend (lint + test + build)` | `pnpm install` → `eslint` → `vitest run` → `vue-tsc + vite build` | 97 例全过 + lint + 构建成功 |
-| `E2E (Playwright)` | 见 §5.2 | 6 例全过 |
+| `Backend (lint + test)` | `uv sync` → `ruff check` → `ruff format --check` → `pytest` | 372 例全过 + 无 lint/格式错误 |
+| `Frontend (lint + test + build)` | `pnpm install` → `eslint` → `vitest run` → `vue-tsc + vite build` | 138 例全过 + lint + 构建成功 |
+| `E2E (Playwright)` | 见 §5.2 | 13 例全过 |
 | `Docker Build` | `docker compose build`（依赖前两个 job） | 镜像可构建 |
 
 本地提交前应跑 `make check`，其命令链与 CI 的 Backend + Frontend job 一致（含 build）。
@@ -209,13 +217,13 @@ make install                     # backend: uv sync；frontend: pnpm install
 make migrate && make init-db     # 建表 + 权限/角色/超管/菜单种子
 
 # 3. 单层测试
-make test                        # 后端 pytest（79 例）
-cd frontend && pnpm test         # 前端 vitest（97 例）
+make test                        # 后端 pytest（372 例）
+cd frontend && pnpm test         # 前端 vitest（138 例）
 
 # 4. 端到端测试（需先起前后端）
 make dev-backend &               # 终端 1
 make dev-frontend &              # 终端 2
-make e2e                         # 6 例
+make e2e                         # 13 例
 
 # 5. 提交前全量自检（与 CI 一致）
 make check                       # ruff + pytest + eslint + vitest + build

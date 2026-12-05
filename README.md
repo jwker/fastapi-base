@@ -2,6 +2,8 @@
 
 基于 **FastAPI + Vue 3** 的前后端分离脚手架，内置 JWT 双 Token 认证、RBAC 权限、动态菜单路由，支持三种启动方式（纯本地 / 混合 / 全 Docker）。
 
+在脚手架之上内置了 LLM 网关：数据面提供 OpenAI Chat Completions 和 Anthropic Messages 双入口的同协议透传，管理面提供渠道与端点、模型与绑定、虚拟密钥、请求日志、用量成本和网关设置。下游只需要修改 `base_url` 和 API Key。
+
 ## 技术栈
 
 | 层 | 技术 |
@@ -29,6 +31,8 @@ docker compose up -d --build
 - 前端：http://localhost:5173
 - 后端 API 文档：http://localhost:8000/docs
 - 健康检查：http://localhost:8000/health
+- 网关数据面：OpenAI 入口 `http://localhost:8000/v1/chat/completions`，Anthropic 入口 `http://localhost:8000/v1/messages`
+- 下游接入说明：[docs/gateway-api.md](docs/gateway-api.md)
 
 ### 方式二：Docker 运行依赖 + 本地代码（混合模式）
 
@@ -91,7 +95,7 @@ pnpm install && pnpm dev
 | 变量 | 说明 | 默认 |
 | --- | --- | --- |
 | `VITE_APP_TITLE` | 应用标题 | FastAPI Base |
-| `VITE_API_BASE_URL` | API 基础路径 | /api |
+| `VITE_API_BASE_URL` | API 基础路径 | /api/v1 |
 
 ### 根 `.env`（端口与连接串唯一事实源）
 
@@ -102,6 +106,7 @@ pnpm install && pnpm dev
 | `POSTGRES_PORT` / `REDIS_PORT` | 中间件宿主映射端口（容器内固定 5432/6379，冲突才改） | 5433 / 6380 |
 | `DATABASE_URL` | 数据库连接串（混合模式用；全 Docker 时被 compose 注入覆盖） | — |
 | `REDIS_URL` | Redis 连接串（混合模式用；全 Docker 时被 compose 注入覆盖） | — |
+| `GATEWAY_ENCRYPTION_KEY` | 上游凭证 AES-256-GCM 加密密钥；生产必填，本地和 Compose 共用根 `.env` 的值 | 空 |
 
 ## 默认账号
 
@@ -117,7 +122,8 @@ make dev-frontend   # 前端开发
 make test           # 后端测试
 make e2e            # 前端 E2E（Playwright，需后端 8000 与前端已启动）
 make migrate        # 数据库迁移
-make init-db        # 初始化数据（幂等）
+make init-db        # 初始化权限/角色/菜单/默认设置（幂等）
+make seed-demo      # 写入 E2E/演示用网关数据（幂等，不属于生产种子）
 make up             # Docker 一键启动
 ```
 
@@ -167,3 +173,5 @@ make up             # Docker 一键启动
 - ReDoc：`http://localhost:8000/redoc`
 - 健康检查：`GET /health`
 - 指标：`GET /metrics`（Prometheus）
+- 下游接入说明：[docs/gateway-api.md](docs/gateway-api.md)
+- P0 验收记录：[docs/gateway-acceptance.md](docs/gateway-acceptance.md)

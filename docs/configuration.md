@@ -39,7 +39,23 @@
 | --- | --- | --- |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | fastapi | db 容器账号/密码/库名，Compose 使用 |
 | `SECRET_KEY` | change-me-in-production-0123456789 | JWT 签名密钥（Compose 注入；本地后端实际用 backend/.env 的同名键，见 §3） |
+| `GATEWAY_ENCRYPTION_KEY` | 空 | LLM 网关上游凭证的 AES-256-GCM 加密密钥。生产必填；本地和 Compose 共用这一个值，不要在 `backend/.env` 重复设置 |
 | `ALLOWED_ORIGINS` | 空（派生） | CORS 显式白名单（逗号分隔，可选）；不设时后端自动派生 `http://localhost:{FRONTEND_PORT}` |
+
+### 网关加密密钥
+
+`GATEWAY_ENCRYPTION_KEY` 只放在根 `.env`，Docker Compose 和本地后端都从这里读取。生成方式：
+
+```bash
+openssl rand -base64 32
+```
+
+使用规则：
+
+- `APP_ENV=prod` 时该值为空或为占位值，后端拒绝启动。
+- 密钥只用于加密渠道凭证、端点凭证和可能含密钥的附加请求头；接口只返回掩码。
+- P0 不支持密钥轮换。密钥丢失或更换后，已保存的上游凭证无法解密，需要在管理后台重新录入。
+- 不要把该键写进 `backend/.env`，避免本地与 Compose 使用不同密钥后读写同一批密文失败。
 
 ### 初始化与监控组
 
@@ -51,6 +67,10 @@
 ## 3. `backend/.env`（后端特有键）
 
 > `DATABASE_URL` / `REDIS_URL` 已统一移至根 `.env`，**不要在此重复设置**。
+>
+> `GATEWAY_ENCRYPTION_KEY` 同样只放根 `.env`，`backend/.env` 不重复声明。
+
+
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
@@ -103,11 +123,13 @@ Makefile ──→ PORT 默认读根 .env BACKEND_PORT（命令行 PORT=8011 可
 3. **改中间件宿主端口**：根 `.env` 的 `POSTGRES_PORT` / `REDIS_PORT`（`DATABASE_URL` / `REDIS_URL` 引用它们，自动跟随）
 4. **改连接串**：根 `.env` 的 `DATABASE_URL` / `REDIS_URL`（混合/本地模式；默认连容器库，备选注释行可切本机自装库）
 5. **改 CORS**：默认无需改（跟随 FRONTEND_PORT）；显式覆盖设根 `.env` 或 backend/.env 的 `ALLOWED_ORIGINS`
-6. **改密钥/超管密码**：生产环境必须改根 `.env` 与 backend/.env 的 `SECRET_KEY`、`INIT_ADMIN_PASSWORD`（prod 护栏会拒绝默认值启动）
-7. **新增环境变量**：按消费方选择位置——Compose/多端共享 → 根 `.env`；仅后端 → `backend/.env`；仅前端浏览器可见 → `frontend/.env`（VITE_ 前缀）
+6. **改密钥/超管密码**：生产环境必须改根 `.env` 的 `SECRET_KEY`、`GATEWAY_ENCRYPTION_KEY`、`INIT_ADMIN_PASSWORD`（prod 护栏会拒绝默认值启动）
+7. **生成/更换网关加密密钥**：只改根 `.env` 的 `GATEWAY_ENCRYPTION_KEY`。更换后旧的已加密凭证无法解密，需要重新录入所有渠道和端点凭证；P0 不支持轮换
+8. **新增环境变量**：按消费方选择位置——Compose/多端共享 → 根 `.env`；仅后端 → `backend/.env`；仅前端浏览器可见 → `frontend/.env`（VITE_ 前缀）
 
 ## 8. 安全注意
 
 - `.env`（根、backend、frontend）均在 `.gitignore` 中，不入库；**`.env.example` 是模板，严禁写入真实凭据**
 - 前端 `VITE_*` 变量会进浏览器 bundle，**不要放密钥**；`SECRET_KEY`、数据库密码等只放后端可读的 .env
-- 生产环境（APP_ENV=prod）有安全护栏：`SECRET_KEY` / `INIT_ADMIN_PASSWORD` 为默认值时拒绝启动
+- 生产环境（APP_ENV=prod）有安全护栏：`SECRET_KEY` / `INIT_ADMIN_PASSWORD` 为默认值，或 `GATEWAY_ENCRYPTION_KEY` 为空/占位值时拒绝启动
+- `GATEWAY_ENCRYPTION_KEY` 丢失后无法恢复已加密的上游凭证，需重新录入；部署时把它和数据库备份一起纳入密钥管理
