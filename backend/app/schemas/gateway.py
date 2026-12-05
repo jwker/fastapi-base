@@ -1,11 +1,13 @@
 """LLM 网关管理接口 schema：渠道与协议端点。"""
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Protocol = Literal["openai", "anthropic"]
+Modality = Literal["text", "image", "audio"]
 AuthType = Literal["bearer", "x-api-key", "api-key", "custom"]
 Capability = Literal[
     "stream",
@@ -137,3 +139,109 @@ class ChannelListItem(ChannelOut):
 
 class ChannelDetail(ChannelOut):
     endpoints: list[EndpointOut]
+
+
+class ModelCreate(GatewaySchema):
+    name: str = Field(min_length=1, max_length=100, description="对外模型名")
+    display_name: str | None = Field(default=None, max_length=100)
+    context_window: int = Field(gt=0, description="上下文长度")
+    modality: list[Modality] = Field(default_factory=list)
+    capabilities: list[Capability] = Field(default_factory=list)
+    default_input_price: Decimal | None = Field(default=None, ge=0)
+    default_output_price: Decimal | None = Field(default=None, ge=0)
+    description: str | None = None
+    status: int = Field(default=1, ge=0, le=1)
+
+
+class ModelUpdate(GatewaySchema):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    display_name: str | None = Field(default=None, max_length=100)
+    context_window: int | None = Field(default=None, gt=0)
+    modality: list[Modality] | None = None
+    capabilities: list[Capability] | None = None
+    default_input_price: Decimal | None = Field(default=None, ge=0)
+    default_output_price: Decimal | None = Field(default=None, ge=0)
+    description: str | None = None
+    status: int | None = Field(default=None, ge=0, le=1)
+
+
+class ModelOut(GatewaySchema):
+    id: int
+    name: str
+    display_name: str | None
+    context_window: int
+    modality: list[Modality]
+    capabilities: list[Capability]
+    default_input_price: Decimal | None
+    default_output_price: Decimal | None
+    description: str | None
+    status: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class BindingCreate(GatewaySchema):
+    endpoint_id: int
+    upstream_model_id: str = Field(min_length=1, max_length=200)
+    input_price: Decimal = Field(ge=0)
+    output_price: Decimal = Field(ge=0)
+    cache_read_price: Decimal | None = Field(default=None, ge=0)
+    cache_write_price: Decimal | None = Field(default=None, ge=0)
+    reasoning_price: Decimal | None = Field(default=None, ge=0)
+    weight: int = Field(default=100, ge=1)
+    priority: int = Field(default=100, ge=1)
+    status: int = Field(default=1, ge=0, le=1)
+
+
+class BindingUpdate(GatewaySchema):
+    endpoint_id: int | None = None
+    upstream_model_id: str | None = Field(default=None, min_length=1, max_length=200)
+    input_price: Decimal | None = Field(default=None, ge=0)
+    output_price: Decimal | None = Field(default=None, ge=0)
+    cache_read_price: Decimal | None = Field(default=None, ge=0)
+    cache_write_price: Decimal | None = Field(default=None, ge=0)
+    reasoning_price: Decimal | None = Field(default=None, ge=0)
+    weight: int | None = Field(default=None, ge=1)
+    priority: int | None = Field(default=None, ge=1)
+    status: int | None = Field(default=None, ge=0, le=1)
+
+
+class BindingBrief(GatewaySchema):
+    id: int
+    endpoint_id: int
+    channel_id: int
+    channel_name: str
+    endpoint_label: str
+    protocol: Protocol
+    upstream_model_id: str
+    status: int
+
+
+class BindingOut(BindingBrief):
+    model_id: int
+    input_price: Decimal
+    output_price: Decimal
+    cache_read_price: Decimal | None
+    cache_write_price: Decimal | None
+    reasoning_price: Decimal | None
+    weight: int
+    priority: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class PriceRange(GatewaySchema):
+    input_min: Decimal
+    input_max: Decimal
+    output_min: Decimal
+    output_max: Decimal
+
+
+class ModelListItem(ModelOut):
+    protocols: list[Protocol]
+    price_range: PriceRange | None
+    bindings: list[BindingBrief]
+
+
+class ModelDetail(ModelOut):
+    bindings: list[BindingOut]
