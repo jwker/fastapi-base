@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -312,3 +312,116 @@ class VirtualKeyOut(GatewaySchema):
 
 class VirtualKeyCreateResult(VirtualKeyOut):
     full_key: str
+
+
+class RequestLogOut(GatewaySchema):
+    id: int
+    request_id: str
+    created_at: datetime
+    request_path: str
+    protocol: Protocol
+    model_name: str
+    user_id: int | None
+    username: str | None
+    virtual_key_id: int | None
+    key_prefix: str | None
+    key_last4: str | None
+    channel_id: int | None
+    channel_name: str | None
+    endpoint_id: int | None
+    endpoint_label: str | None
+    upstream_model_id: str | None
+    stream: bool
+    status_code: int
+    upstream_status_code: int | None
+    error_code: str | None
+    error_message: str | None
+    latency_ms: int
+    first_token_ms: int | None
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    reasoning_tokens: int
+    total_tokens: int
+    usage_missing: bool
+    price_missing: bool
+    cost_usd: Decimal
+    cache_hit: bool
+    retry_count: int
+    route_decision: dict | None
+    client_ip: str | None
+    user_agent: str | None
+
+
+class UsageSummary(GatewaySchema):
+    request_count: int
+    error_count: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    reasoning_tokens: int
+    total_tokens: int
+    cost_usd: Decimal
+
+
+class UsageByUser(GatewaySchema):
+    user_id: int | None
+    username: str | None
+    nickname: str | None
+    roles: list[str]
+    key_count: int
+    request_count: int
+    total_tokens: int
+    cost_usd: Decimal
+
+
+class UsageByModel(GatewaySchema):
+    model_id: int | None
+    model_name: str | None
+    request_count: int
+    total_tokens: int
+    cost_usd: Decimal
+
+
+class UsageByChannel(GatewaySchema):
+    channel_id: int | None
+    channel_name: str | None
+    request_count: int
+    total_tokens: int
+    cost_usd: Decimal
+
+
+class UsageByKey(GatewaySchema):
+    virtual_key_id: int | None
+    key_name: str | None
+    key_prefix: str | None
+    key_last4: str | None
+    owner_user_id: int | None
+    owner_username: str | None
+    request_count: int
+    total_tokens: int
+    cost_usd: Decimal
+
+
+class GatewaySettingItem(GatewaySchema):
+    key: str
+    value: Any
+    value_type: str
+    description: str
+    readonly: bool
+
+
+class GatewaySettingGroup(GatewaySchema):
+    name: str
+    title: str
+    items: list[GatewaySettingItem]
+
+
+class GatewaySettingsOut(GatewaySchema):
+    groups: list[GatewaySettingGroup]
+
+
+class GatewaySettingsUpdate(GatewaySchema):
+    values: dict[str, Any]

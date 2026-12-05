@@ -22,7 +22,10 @@ from app.api.v1 import (
     files,
     gateway_channels,
     gateway_keys,
+    gateway_logs,
     gateway_models,
+    gateway_settings,
+    gateway_usage,
     menus,
     permissions,
     roles,
@@ -116,6 +119,9 @@ app.include_router(announcements.router, prefix=settings.API_V1_PREFIX)
 app.include_router(gateway_channels.router, prefix=settings.API_V1_PREFIX)
 app.include_router(gateway_models.router, prefix=settings.API_V1_PREFIX)
 app.include_router(gateway_keys.router, prefix=settings.API_V1_PREFIX)
+app.include_router(gateway_logs.router, prefix=settings.API_V1_PREFIX)
+app.include_router(gateway_usage.router, prefix=settings.API_V1_PREFIX)
+app.include_router(gateway_settings.router, prefix=settings.API_V1_PREFIX)
 
 
 # 上传文件静态访问（开发直连 FastAPI；生产由 Nginx 托管 uploads 共享卷，不走 Python）
